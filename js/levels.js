@@ -159,6 +159,63 @@ const LEVEL_DATA = [
       { x: 120, y: 586, w: 46, h: 44, color: "#2d4057", accent: "#ff5ca8" },
     ],
   },
+  {
+    name: "Abyssal Metronome",
+    bpm: 110,
+    weightCount: 4,
+    bpmNodes: [
+      { label: "Void", bpm: 60, color: "#14b8a6" },
+      { label: "Deep", bpm: 85, color: "#2de2e6" },
+      { label: "Core", bpm: 110, color: "#ffb347" },
+      { label: "Pulse", bpm: 135, color: "#ff7f6b" },
+      { label: "Apex", bpm: 160, color: "#ff5ca8" },
+    ],
+    spawn: { x: 60, y: 540 },
+    portal: { x: 1200, y: 185 },
+    sequences: [
+      { name: "A", steps: ["A1", "A2", "A3"] },
+      { name: "B", steps: ["B1", "B2"] },
+      { name: "C", steps: ["C1", "C2"] },
+    ],
+    platforms: [
+      { x: 0, y: 630, w: 170, h: 90, label: "START ANCHOR", isAnchor: true, color: "#1d5d6b" },
+      // Sequence A (upper ridge)
+      { x: 205, y: 460, w: 125, h: 24, label: "A1", color: "#2de2e6", pulseGroup: 1, bpmSequence: [60, 85], beatsPerShift: 6, tolerance: 5, unstable: false },
+      { x: 425, y: 365, w: 125, h: 24, label: "A2", color: "#ffb347", pulseGroup: 2, bpmSequence: [110, 135], beatsPerShift: 6, tolerance: 5, unstable: true },
+      { x: 660, y: 270, w: 125, h: 24, label: "A3", color: "#ff5ca8", pulseGroup: 1, bpmSequence: [160, 135], beatsPerShift: 5, tolerance: 5, unstable: false },
+      // Sequence B (mid route)
+      { x: 300, y: 560, w: 125, h: 24, label: "B1", color: "#9b6bff", pulseGroup: 2, bpmSequence: [85, 60], beatsPerShift: 6, tolerance: 5, unstable: false },
+      { x: 590, y: 485, w: 125, h: 24, label: "B2", color: "#ff7f6b", pulseGroup: 1, bpmSequence: [135, 110], beatsPerShift: 5, tolerance: 5, unstable: true },
+      // Sequence C (final ascent)
+      { x: 825, y: 410, w: 125, h: 24, label: "C1", color: "#14b8a6", pulseGroup: 2, bpmSequence: [85, 110], beatsPerShift: 5, tolerance: 5, unstable: false },
+      { x: 965, y: 305, w: 125, h: 24, label: "C2", color: "#ff5ca8", pulseGroup: 1, bpmSequence: [160, 110], beatsPerShift: 5, tolerance: 5, unstable: true },
+      // Goal anchor
+      { x: 1125, y: 235, w: 155, h: 32, label: "GOAL ANCHOR", isAnchor: true, color: "#1d5d6b" },
+    ],
+    pearls: [
+      { x: 268, y: 415 },
+      { x: 488, y: 320 },
+      { x: 722, y: 225 },
+      { x: 362, y: 515 },
+      { x: 652, y: 440 },
+      { x: 888, y: 365 },
+      { x: 1028, y: 260 },
+    ],
+    pendulums: [
+      { pivotX: 890, pivotY: 110, length: 195, maxAngle: 0.52, phase: 0, bobRadius: 17 },
+    ],
+    barriers: [
+      { x: 365, y: 390, w: 16, h: 66, axis: "y", amplitude: 52, speed: 1, period: 2.9, phase: 0 },
+      { x: 520, y: 440, w: 16, h: 66, axis: "y", amplitude: 52, speed: 1.05, period: 2.8, phase: 0.8 },
+      { x: 600, y: 295, w: 16, h: 64, axis: "y", amplitude: 48, speed: 1, period: 3.1, phase: 1.5 },
+      { x: 760, y: 360, w: 16, h: 66, axis: "y", amplitude: 54, speed: 1.1, period: 2.7, phase: 2.1 },
+      { x: 855, y: 225, w: 58, h: 16, axis: "x", amplitude: 48, speed: 1, period: 2.9, phase: 0.4 },
+      { x: 1030, y: 220, w: 58, h: 16, axis: "x", amplitude: 46, speed: 1.05, period: 2.8, phase: 1.2 },
+    ],
+    boulders: [
+      { x: 108, y: 586, w: 44, h: 44, color: "#2d4057", accent: "#2de2e6" },
+    ],
+  },
 ];
 
 const DEFAULT_BPM_NODES = [
@@ -190,7 +247,14 @@ export function loadLevel(index) {
   const initialT = bpmNodes.length > 1 ? activeNodeIndex / (bpmNodes.length - 1) : 0.5;
   const weightCount = raw.weightCount ?? 1;
   const railWeights =
-    weightCount === 3
+    weightCount === 4
+      ? [
+          { position: 0.0, targetPosition: 0.0, dragging: false, nearNodeIndex: 0, proximity: 1, color: "#14b8a6" },
+          { position: 0.33, targetPosition: 0.33, dragging: false, nearNodeIndex: 1, proximity: 1, color: "#ffb347" },
+          { position: 0.67, targetPosition: 0.67, dragging: false, nearNodeIndex: 3, proximity: 1, color: "#9b6bff" },
+          { position: 1.0, targetPosition: 1.0, dragging: false, nearNodeIndex: bpmNodes.length - 1, proximity: 1, color: "#ff5ca8" },
+        ]
+      : weightCount === 3
       ? [
           { position: 0.0, targetPosition: 0.0, dragging: false, nearNodeIndex: 0, proximity: 1, color: "#ffb347" },
           { position: 0.5, targetPosition: 0.5, dragging: false, nearNodeIndex: Math.floor(bpmNodes.length / 2), proximity: 1, color: "#9b6bff" },
@@ -213,15 +277,19 @@ export function loadLevel(index) {
     activeNodeIndex,
     railWeight: railWeights[0],
     railWeights,
+    sequences: raw.sequences
+      ? raw.sequences.map((s) => ({ name: s.name, steps: [...s.steps], progress: 0 }))
+      : null,
     sequenceA: raw.sequenceA ? [...raw.sequenceA] : null,
     sequenceB: raw.sequenceB ? [...raw.sequenceB] : null,
     sequenceAStep: 0,
     sequenceBStep: 0,
-    puzzleSequence: raw.sequenceA
-      ? null
-      : raw.platforms
-          .filter((p) => !p.isAnchor && p.label !== "Side Reef")
-          .map((p) => p.label),
+    puzzleSequence:
+      raw.sequenceA || raw.sequences
+        ? null
+        : raw.platforms
+            .filter((p) => !p.isAnchor && p.label !== "Side Reef")
+            .map((p) => p.label),
     sequenceStep: 0,
     spawn: { ...raw.spawn },
     portal: createPortal(raw.portal),

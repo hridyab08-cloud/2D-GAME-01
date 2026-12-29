@@ -1005,7 +1005,23 @@ export class Renderer {
     );
 
     // Ordered puzzle sequence progress bar below top-left status
-    if (level.sequenceA && level.sequenceB) {
+    if (level.sequences) {
+      const fmtSeq = (s) =>
+        `${s.name}:` +
+        s.steps
+          .map((label, idx) =>
+            idx < s.progress ? `${label}✓` : idx === s.progress ? `[${label}]` : label
+          )
+          .join("→");
+      const done = level.sequences.every((s) => s.progress >= s.steps.length);
+      ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
+      ctx.beginPath();
+      ctx.roundRect(22, 86, 470, 30, 8);
+      ctx.fill();
+      ctx.fillStyle = done ? "#2de2e6" : "#ffb347";
+      ctx.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(level.sequences.map(fmtSeq).join("  |  "), 34, 105);
+    } else if (level.sequenceA && level.sequenceB) {
       const fmt = (seq, step) =>
         seq
           .map((label, idx) =>
