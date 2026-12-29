@@ -7,7 +7,12 @@ import { AudioEngine } from "./audio.js";
 import { createAmbientMote, createBubble, createParticle, createPlayer } from "./entities.js";
 import { InputManager } from "./input.js";
 import { getLevelCount, loadLevel } from "./levels.js";
-import { circleRectOverlap, stepPlayer, updatePendulum } from "./physics.js";
+import {
+  circleRectOverlap,
+  isWithinInteractionDistance,
+  stepPlayer,
+  updatePendulum,
+} from "./physics.js";
 import { GAME_STATES, MENU_ITEMS, ProgressionManager } from "./progression.js";
 import { Renderer } from "./rendering.js";
 
@@ -344,11 +349,16 @@ class CoralMetronomeGame {
       }
     }
 
-    // Check pearl collection
+    // Check pearl collection using interaction distance check
     for (const pearl of this.level.pearls) {
       if (
         !pearl.collected &&
-        circleRectOverlap(pearl.x, pearl.y, pearl.r + 4, this.player)
+        isWithinInteractionDistance(
+          this.player,
+          pearl.x,
+          pearl.y,
+          pearl.r + this.player.w * 0.55
+        )
       ) {
         pearl.collected = true;
         this.progression.collectPearl(onBeat);
@@ -357,9 +367,16 @@ class CoralMetronomeGame {
       }
     }
 
-    // Check portal completion -> LEVEL_TRANSITION or WINNING
+    // Check portal completion using interaction distance check
     const portal = this.level.portal;
-    if (circleRectOverlap(portal.x, portal.y, portal.r - 4, this.player)) {
+    if (
+      isWithinInteractionDistance(
+        this.player,
+        portal.x,
+        portal.y,
+        portal.r + this.player.w * 0.35
+      )
+    ) {
       this.audio.playPortal();
       this._spawnBurst(portal.x, portal.y, "#ff7f6b", 24);
       this.progression.completeLevel();

@@ -75,51 +75,72 @@ export function stepPlayer(player, moveX, jumpPressed, jumpHeld, onBeat, dt, pla
   // Gravity (clamped for buoyant underwater feel)
   player.vy = Math.min(player.vy + PHYSICS.gravity * dt, PHYSICS.maxFallSpeed);
 
-  // Move X and resolve
-  player.x += player.vx * dt;
-  for (const plat of platforms) {
-    if (aabbOverlap(player, plat)) {
-      if (player.vx > 0) {
-        player.x = plat.x - player.w;
-        player.vx = 0;
-      } else if (player.vx < 0) {
-        player.x = plat.x + plat.w;
-        player.vx = 0;
-      }
-    }
-  }
+  // Sub-stepped axis-separated motion to prevent tunneling and corner snags
+  const totalDx = player.vx * dt;
+  const totalDy = player.vy * dt;
+  const maxTravel = Math.max(Math.abs(totalDx), Math.abs(totalDy));
+  const steps = Math.max(1, Math.ceil(maxTravel / 8));
+  const stepDx = totalDx / steps;
+  const stepDy = totalDy / steps;
 
-  // Move Y and resolve
-  player.y += player.vy * dt;
   player.grounded = false;
-  for (const plat of platforms) {
-    if (aabbOverlap(player, plat)) {
-      if (player.vy > 0) {
-        player.y = plat.y - player.h;
-        if (player.vy > 180) {
-          player.squash = 0.82;
+
+  for (let s = 0; s < steps; s++) {
+    // Move X and resolve horizontally
+    player.x += stepDx;
+    for (const plat of platforms) {
+      if (aabbOverlap(player, plat)) {
+        if (stepDx > 0) {
+          player.x = plat.x - player.w;
+        } else if (stepDx < 0) {
+          player.x = plat.x + plat.w;
+        } else {
+          resolveOverlap(player, plat);
         }
-        player.vy = 0;
-        player.grounded = true;
-      } else if (player.vy < 0) {
-        player.y = plat.y + plat.h;
-        player.vy = 0;
+        player.vx = 0;
+      }
+    }
+
+    // Move Y and resolve vertically
+    player.y += stepDy;
+    for (const plat of platforms) {
+      if (aabbOverlap(player, plat)) {
+        if (stepDy > 0) {
+          player.y = plat.y - player.h;
+          if (player.vy > 180) {
+            player.squash = 0.82;
+          }
+          player.vy = 0;
+          player.grounded = true;
+        } else if (stepDy < 0) {
+          player.y = plat.y + plat.h;
+          player.vy = 0;
+        } else {
+          resolveOverlap(player, plat);
+        }
       }
     }
   }
 
-  // World bounds
+  // Final safety depenetration pass so the player can never get stuck inside a platform
+  for (const plat of platforms) {
+    if (aabbOverlap(player, plat)) {
+      resolveOverlap(player, plat);
+    }
+  }
+
+  // World movement boundaries (left, right, ceiling)
   if (player.x < 0) {
     player.x = 0;
-    player.vx = 0;
+    player.vx = Math.max(0, player.vx);
   } else if (player.x + player.w > world.width) {
     player.x = world.width - player.w;
-    player.vx = 0;
+    player.vx = Math.min(0, player.vx);
   }
 
   if (player.y < 0) {
     player.y = 0;
-    player.vy = 0;
+    player.vy = Math.max(0, player.vy);
   }
 
   // Smooth visual recovery
@@ -127,6 +148,42 @@ export function stepPlayer(player, moveX, jumpPressed, jumpHeld, onBeat, dt, pla
   player.glow = Math.max(0, player.glow - dt * 2.5);
 
   return didJump;
+}
+
+/**
+ * Push a dynamic rect out of a static rect along the shallowest overlap axis.
+ */
+export function resolveOverlap(entity, solid) {
+  const overlapLeft = entity.x + entity.w - solid.x;
+  const overlapRight = solid.x + solid.w - entity.x;
+  const overlapTop = entity.y + entity.h - solid.y;
+  const overlapBottom = solid.y + solid.h - entity.y;
+
+  const minOverlapX = Math.min(overlapLeft, overlapRight);
+  const minOverlapY = Math.min(overlapTop, overlapBottom);
+
+  if (minOverlapX < minOverlapY) {
+    entity.x = overlapLeft < overlapRight ? solid.x - entity.w : solid.x + solid.w;
+    entity.vx = 0;
+  } else {
+    if (overlapTop < overlapBottom) {
+      entity.y = solid.y - entity.h;
+      entity.grounded = true;
+    } else {
+      entity.y = solid.y + solid.h;
+    }
+    entity.vy = 0;
+  }
+}
+
+export function distanceBetween(ax, ay, bx, by) {
+  return Math.hypot(bx - ax, by - ay);
+}
+
+export function isWithinInteractionDistance(entity, targetX, targetY, maxDistance) {
+  const cx = entity.x + entity.w / 2;
+  const cy = entity.y + entity.h / 2;
+  return distanceBetween(cx, cy, targetX, targetY) <= maxDistance;
 }
 
 export function updatePendulum(pendulum, beatTime) {
