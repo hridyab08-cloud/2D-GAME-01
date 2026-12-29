@@ -3,7 +3,7 @@
  * Entry point and stable fixed-timestep game loop for Coral Metronome.
  */
 import { AudioEngine } from "./audio.js";
-import { createBubble, createParticle, createPlayer } from "./entities.js";
+import { createAmbientMote, createBubble, createParticle, createPlayer } from "./entities.js";
 import { InputManager } from "./input.js";
 import { loadLevel } from "./levels.js";
 import { circleRectOverlap, stepPlayer, updatePendulum } from "./physics.js";
@@ -27,8 +27,11 @@ class CoralMetronomeGame {
 
     this.level = loadLevel(0);
     this.player = createPlayer(this.level.spawn);
-    this.bubbles = Array.from({ length: 28 }, () =>
+    this.bubbles = Array.from({ length: 34 }, () =>
       createBubble(LOGICAL_WIDTH, LOGICAL_HEIGHT)
+    );
+    this.motes = Array.from({ length: 48 }, () =>
+      createAmbientMote(LOGICAL_WIDTH, LOGICAL_HEIGHT)
     );
     this.particles = [];
 
@@ -87,6 +90,7 @@ class CoralMetronomeGame {
       level: this.level,
       player: this.player,
       bubbles: this.bubbles,
+      motes: this.motes,
       particles: this.particles,
       progression: this.progression,
       beatPhase,
@@ -273,13 +277,22 @@ class CoralMetronomeGame {
   _updateAtmosphere(dt) {
     for (const b of this.bubbles) {
       b.y -= b.speed * dt;
-      b.x += b.drift * dt;
+      b.x += (b.drift + Math.sin(this.totalTime * 1.4 + b.wobblePhase) * 10) * dt;
       if (b.y + b.r < 0) {
         b.y = this.world.height + b.r;
         b.x = Math.random() * this.world.width;
       }
       if (b.x < -10) b.x = this.world.width + 10;
       if (b.x > this.world.width + 10) b.x = -10;
+    }
+
+    for (const m of this.motes) {
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      if (m.x < -10) m.x = this.world.width + 10;
+      if (m.x > this.world.width + 10) m.x = -10;
+      if (m.y < -10) m.y = this.world.height + 10;
+      if (m.y > this.world.height + 10) m.y = -10;
     }
 
     for (let i = this.particles.length - 1; i >= 0; i--) {

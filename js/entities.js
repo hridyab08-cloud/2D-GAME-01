@@ -65,10 +65,25 @@ export function createBubble(worldWidth, worldHeight) {
   return {
     x: Math.random() * worldWidth,
     y: Math.random() * worldHeight,
-    r: 2 + Math.random() * 6,
-    speed: 18 + Math.random() * 32,
-    drift: (Math.random() - 0.5) * 14,
-    alpha: 0.12 + Math.random() * 0.25,
+    r: 2 + Math.random() * 6.5,
+    speed: 16 + Math.random() * 34,
+    drift: (Math.random() - 0.5) * 16,
+    wobblePhase: Math.random() * Math.PI * 2,
+    alpha: 0.14 + Math.random() * 0.28,
+  };
+}
+
+export function createAmbientMote(worldWidth, worldHeight) {
+  const palette = ["#2de2e6", "#14b8a6", "#ff7f6b", "#ff5ca8", "#ffb347", "#9b6bff"];
+  return {
+    x: Math.random() * worldWidth,
+    y: Math.random() * worldHeight,
+    r: 1.2 + Math.random() * 2.6,
+    vx: (Math.random() - 0.5) * 10,
+    vy: (Math.random() - 0.5) * 8 - 3,
+    phase: Math.random() * Math.PI * 2,
+    color: palette[Math.floor(Math.random() * palette.length)],
+    alpha: 0.28 + Math.random() * 0.45,
   };
 }
 

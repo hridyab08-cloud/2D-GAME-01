@@ -4,6 +4,26 @@
  */
 import { GAME_STATES } from "./progression.js";
 
+const PALETTE = {
+  cyan: "#2de2e6",
+  teal: "#14b8a6",
+  coral: "#ff7f6b",
+  pink: "#ff5ca8",
+  amber: "#ffb347",
+  violet: "#9b6bff",
+};
+
+const CORAL_CLUSTERS = [
+  { x: 95, y: 690, scale: 1.05, color: PALETTE.coral, glow: "rgba(255, 127, 107, 0.35)", kind: "branch" },
+  { x: 210, y: 705, scale: 0.78, color: PALETTE.pink, glow: "rgba(255, 92, 168, 0.32)", kind: "fan" },
+  { x: 370, y: 698, scale: 0.9, color: PALETTE.cyan, glow: "rgba(45, 226, 230, 0.32)", kind: "branch" },
+  { x: 540, y: 708, scale: 0.75, color: PALETTE.violet, glow: "rgba(155, 107, 255, 0.32)", kind: "tubes" },
+  { x: 745, y: 700, scale: 1.0, color: PALETTE.teal, glow: "rgba(20, 184, 166, 0.34)", kind: "fan" },
+  { x: 920, y: 706, scale: 0.86, color: PALETTE.amber, glow: "rgba(255, 179, 71, 0.32)", kind: "branch" },
+  { x: 1090, y: 695, scale: 0.95, color: PALETTE.pink, glow: "rgba(255, 92, 168, 0.32)", kind: "tubes" },
+  { x: 1210, y: 705, scale: 0.82, color: PALETTE.violet, glow: "rgba(155, 107, 255, 0.34)", kind: "branch" },
+];
+
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -17,6 +37,7 @@ export class Renderer {
       level,
       player,
       bubbles,
+      motes = [],
       particles,
       progression,
       beatPhase,
@@ -30,52 +51,57 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.save();
 
-    // 1. Deep ocean background gradient
+    // 1. Dark abyssal ocean background gradient
     const bg = ctx.createLinearGradient(0, 0, 0, this.height);
-    bg.addColorStop(0, "#0d3d56");
-    bg.addColorStop(0.55, "#09273a");
-    bg.addColorStop(1, "#04141f");
+    bg.addColorStop(0, "#0b2c3d");
+    bg.addColorStop(0.28, "#081f33");
+    bg.addColorStop(0.62, "#0a162b");
+    bg.addColorStop(1, "#050914");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // 2. Subtle sunlit water rays
+    // 2. Subtle surface caustic glow & ambient abyssal light pools
+    this._drawAmbientLighting(ctx, time, beatPulse);
+
+    // 3. Volumetric underwater rays
     this._drawRays(ctx, time, beatPulse);
 
-    // 3. Background coral silhouettes
-    this._drawParallaxCoral(ctx, beatPulse);
+    // 4. Layered reef silhouettes (far -> mid -> near)
+    this._drawReefLayers(ctx, beatPulse);
 
-    // 4. Ambient bubbles
-    for (const b of bubbles) {
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(182, 240, 255, ${b.alpha})`;
-      ctx.fill();
-    }
+    // 5. Bioluminescent coral formations
+    this._drawBioluminescentCoral(ctx, time, beatPulse);
 
-    // 5. Coral platforms
+    // 6. Floating bioluminescent particles (motes)
+    this._drawMotes(ctx, motes, time, beatPulse);
+
+    // 7. Ambient rising bubbles with specular highlights
+    this._drawBubbles(ctx, bubbles);
+
+    // 8. Coral platforms
     for (const plat of level.platforms) {
       this._drawPlatform(ctx, plat, beatIndex, beatPulse);
     }
 
-    // 6. Goal portal
+    // 9. Goal portal
     this._drawPortal(ctx, level.portal, time, beatPulse);
 
-    // 7. Resonance pearls
+    // 10. Resonance pearls
     for (const pearl of level.pearls) {
       if (!pearl.collected) {
         this._drawPearl(ctx, pearl, time, beatPulse);
       }
     }
 
-    // 8. Metronome pendulums
+    // 11. Metronome pendulums
     for (const p of level.pendulums) {
       this._drawPendulum(ctx, p, beatPulse);
     }
 
-    // 9. Player
+    // 12. Player
     this._drawPlayer(ctx, player, onBeat, time);
 
-    // 10. Particles
+    // 13. Gameplay particles
     for (const pt of particles) {
       const alpha = Math.max(0, pt.life / pt.maxLife);
       ctx.globalAlpha = alpha;
@@ -86,12 +112,15 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
-    // 11. HUD (only when actively playing or paused)
+    // 14. Subtle abyssal vignette
+    this._drawVignette(ctx);
+
+    // 15. HUD (only when actively playing or paused)
     if (progression.state !== GAME_STATES.MENU) {
       this._drawHUD(ctx, level, progression, beatPhase, beatIndex, beatPulse, muted);
     }
 
-    // 12. Overlays
+    // 16. Overlays
     if (progression.state === GAME_STATES.MENU) {
       this._drawMenuOverlay(ctx, beatPulse, time);
     } else if (progression.state === GAME_STATES.PAUSED) {
@@ -113,38 +142,243 @@ export class Renderer {
     ctx.restore();
   }
 
+  _drawAmbientLighting(ctx, time, beatPulse) {
+    ctx.save();
+    // Top cyan-teal water bloom
+    const topGlow = ctx.createRadialGradient(
+      this.width * 0.5 + Math.sin(time * 0.25) * 40,
+      -40,
+      60,
+      this.width * 0.5,
+      120,
+      720
+    );
+    topGlow.addColorStop(0, `rgba(45, 226, 230, ${0.14 + beatPulse * 0.04})`);
+    topGlow.addColorStop(0.5, "rgba(20, 184, 166, 0.06)");
+    topGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Subtle violet abyssal mist on the sides
+    const leftPool = ctx.createRadialGradient(180, 620, 20, 180, 620, 340);
+    leftPool.addColorStop(0, `rgba(155, 107, 255, ${0.12 + beatPulse * 0.04})`);
+    leftPool.addColorStop(1, "rgba(155, 107, 255, 0)");
+    ctx.fillStyle = leftPool;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    const rightPool = ctx.createRadialGradient(1100, 600, 20, 1100, 600, 340);
+    rightPool.addColorStop(0, `rgba(255, 92, 168, ${0.1 + beatPulse * 0.04})`);
+    rightPool.addColorStop(1, "rgba(255, 92, 168, 0)");
+    ctx.fillStyle = rightPool;
+    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
+  }
+
   _drawRays(ctx, time, beatPulse) {
     ctx.save();
+    const rayColors = [
+      "45, 226, 230",
+      "20, 184, 166",
+      "155, 107, 255",
+      "45, 226, 230",
+      "255, 179, 71",
+    ];
     for (let i = 0; i < 5; i++) {
-      const x = 120 + i * 260 + Math.sin(time * 0.4 + i) * 30;
-      const grad = ctx.createLinearGradient(x, 0, x + 80, this.height * 0.85);
-      grad.addColorStop(0, `rgba(140, 232, 245, ${0.07 + beatPulse * 0.04})`);
-      grad.addColorStop(1, "rgba(140, 232, 245, 0)");
+      const x = 110 + i * 265 + Math.sin(time * 0.35 + i * 1.3) * 34;
+      const grad = ctx.createLinearGradient(x, 0, x + 90, this.height * 0.88);
+      grad.addColorStop(0, `rgba(${rayColors[i]}, ${0.075 + beatPulse * 0.035})`);
+      grad.addColorStop(1, `rgba(${rayColors[i]}, 0)`);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(x - 40, 0);
-      ctx.lineTo(x + 70, 0);
-      ctx.lineTo(x + 190, this.height);
-      ctx.lineTo(x + 10, this.height);
+      ctx.moveTo(x - 36, 0);
+      ctx.lineTo(x + 68, 0);
+      ctx.lineTo(x + 210, this.height);
+      ctx.lineTo(x + 12, this.height);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
   }
 
-  _drawParallaxCoral(ctx, beatPulse) {
+  _drawReefLayers(ctx, beatPulse) {
+    // Far abyssal reef ridge
+    this._drawSilhouette(
+      ctx,
+      "rgba(12, 22, 46, 0.75)",
+      [0, 120, 260, 420, 560, 720, 880, 1040, 1180, 1280],
+      [540, 470, 515, 440, 495, 425, 485, 445, 505, 480],
+      0
+    );
+
+    // Mid teal-violet reef ridge
+    this._drawSilhouette(
+      ctx,
+      "rgba(8, 24, 42, 0.86)",
+      [0, 140, 270, 410, 560, 720, 870, 1020, 1160, 1280],
+      [605, 545, 590, 520, 575, 510, 570, 530, 585, 555],
+      beatPulse * 2
+    );
+
+    // Near dark foreground reef bed
+    this._drawSilhouette(
+      ctx,
+      "rgba(5, 11, 24, 0.96)",
+      [0, 110, 240, 390, 540, 690, 840, 990, 1140, 1280],
+      [665, 635, 672, 628, 668, 622, 664, 632, 668, 645],
+      beatPulse * 3
+    );
+  }
+
+  _drawSilhouette(ctx, fillStyle, xs, ys, lift) {
     ctx.save();
-    ctx.fillStyle = "rgba(8, 30, 44, 0.72)";
+    ctx.fillStyle = fillStyle;
     ctx.beginPath();
     ctx.moveTo(0, this.height);
-    const bumps = [0, 140, 260, 410, 560, 720, 880, 1020, 1180, 1280];
-    const heights = [620, 560, 610, 535, 595, 520, 585, 545, 600, 575];
-    bumps.forEach((x, i) => {
-      ctx.lineTo(x, heights[i] - (i % 2 === 1 ? beatPulse * 4 : 0));
-    });
+    for (let i = 0; i < xs.length; i++) {
+      ctx.lineTo(xs[i], ys[i] - (i % 2 === 1 ? lift : 0));
+    }
     ctx.lineTo(this.width, this.height);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
+  }
+
+  _drawBioluminescentCoral(ctx, time, beatPulse) {
+    ctx.save();
+    for (let i = 0; i < CORAL_CLUSTERS.length; i++) {
+      const c = CORAL_CLUSTERS[i];
+      const sway = Math.sin(time * 1.1 + i * 0.9) * 0.04;
+      const pulse = 0.8 + beatPulse * 0.25 + Math.sin(time * 2.2 + i) * 0.1;
+
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      ctx.rotate(sway);
+      ctx.scale(c.scale, c.scale);
+
+      // Soft ambient glow halo
+      const halo = ctx.createRadialGradient(0, -36, 4, 0, -36, 72);
+      halo.addColorStop(0, c.glow);
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, -36, 72, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = c.color;
+      ctx.fillStyle = c.color;
+      ctx.shadowColor = c.color;
+      ctx.shadowBlur = 12 * pulse;
+      ctx.lineCap = "round";
+
+      if (c.kind === "branch") {
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -56);
+        ctx.moveTo(0, -28);
+        ctx.lineTo(-22, -52);
+        ctx.moveTo(0, -36);
+        ctx.lineTo(24, -60);
+        ctx.moveTo(-12, -42);
+        ctx.lineTo(-14, -68);
+        ctx.stroke();
+
+        // Glowing tips
+        ctx.fillStyle = "#ffffff";
+        ctx.globalAlpha = 0.72 * pulse;
+        for (const [tx, ty] of [[0, -58], [-23, -53], [25, -61], [-14, -69]]) {
+          ctx.beginPath();
+          ctx.arc(tx, ty, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (c.kind === "fan") {
+        ctx.lineWidth = 4;
+        for (let b = -3; b <= 3; b++) {
+          const angle = b * 0.28;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(
+            Math.sin(angle) * 24,
+            -32,
+            Math.sin(angle) * 44,
+            -Math.cos(angle) * 58
+          );
+          ctx.stroke();
+        }
+      } else {
+        // Bioluminescent tube coral
+        const tubes = [
+          { x: -16, h: 46 },
+          { x: -4, h: 64 },
+          { x: 10, h: 52 },
+          { x: 22, h: 38 },
+        ];
+        for (const t of tubes) {
+          ctx.beginPath();
+          ctx.roundRect(t.x - 5, -t.h, 10, t.h, 5);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
+          ctx.beginPath();
+          ctx.arc(t.x, -t.h + 4, 3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = c.color;
+        }
+      }
+
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  _drawMotes(ctx, motes, time, beatPulse) {
+    ctx.save();
+    for (const m of motes) {
+      const twinkle = 0.55 + Math.sin(time * 2.6 + m.phase) * 0.45;
+      ctx.globalAlpha = m.alpha * twinkle;
+      ctx.fillStyle = m.color;
+      ctx.shadowColor = m.color;
+      ctx.shadowBlur = 8 + beatPulse * 4;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawBubbles(ctx, bubbles) {
+    ctx.save();
+    for (const b of bubbles) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(140, 240, 255, ${b.alpha})`;
+      ctx.lineWidth = 1.2;
+      ctx.fillStyle = `rgba(45, 226, 230, ${b.alpha * 0.25})`;
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny specular highlight
+      ctx.beginPath();
+      ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, Math.max(0.8, b.r * 0.24), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${b.alpha * 1.1})`;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawVignette(ctx) {
+    ctx.save();
+    const vig = ctx.createRadialGradient(
+      this.width / 2,
+      this.height / 2,
+      this.height * 0.38,
+      this.width / 2,
+      this.height / 2,
+      this.width * 0.72
+    );
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, "rgba(3, 7, 18, 0.52)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, this.width, this.height);
     ctx.restore();
   }
 
