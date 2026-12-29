@@ -1,0 +1,75 @@
+/**
+ * levels.js
+ * Level definitions designed for the 1280x720 logical canvas.
+ */
+import { createPearl, createPendulum, createPlatform, createPortal } from "./entities.js";
+
+const LEVEL_DATA = [
+  {
+    name: "Sunlit Atoll",
+    bpm: 96,
+    spawn: { x: 96, y: 520 },
+    portal: { x: 1165, y: 245 },
+    platforms: [
+      { x: 0, y: 620, w: 360, h: 100, color: "#cf6255" },
+      { x: 430, y: 545, w: 190, h: 28, color: "#f0856d", pulseGroup: 1 },
+      { x: 690, y: 465, w: 200, h: 28, color: "#ff9b7a", pulseGroup: 2 },
+      { x: 950, y: 390, w: 150, h: 28, color: "#f0856d", pulseGroup: 1 },
+      { x: 1080, y: 300, w: 200, h: 32, color: "#cf6255" },
+      { x: 250, y: 430, w: 140, h: 26, color: "#ff9b7a", pulseGroup: 2 },
+    ],
+    pearls: [
+      { x: 320, y: 380 },
+      { x: 525, y: 495 },
+      { x: 790, y: 415 },
+      { x: 1025, y: 340 },
+    ],
+    pendulums: [
+      { pivotX: 650, pivotY: 140, length: 250, maxAngle: 0.55, phase: 0, bobRadius: 20 },
+    ],
+  },
+  {
+    name: "Tidebell Trench",
+    bpm: 112,
+    spawn: { x: 80, y: 540 },
+    portal: { x: 1180, y: 185 },
+    platforms: [
+      { x: 0, y: 630, w: 260, h: 90, color: "#b9504d" },
+      { x: 315, y: 545, w: 140, h: 26, color: "#f0856d", pulseGroup: 1 },
+      { x: 515, y: 470, w: 150, h: 26, color: "#ff9b7a", pulseGroup: 2 },
+      { x: 725, y: 395, w: 150, h: 26, color: "#f0856d", pulseGroup: 1 },
+      { x: 935, y: 315, w: 140, h: 26, color: "#ff9b7a", pulseGroup: 2 },
+      { x: 1100, y: 240, w: 180, h: 32, color: "#b9504d" },
+    ],
+    pearls: [
+      { x: 385, y: 495 },
+      { x: 590, y: 420 },
+      { x: 800, y: 345 },
+      { x: 1005, y: 265 },
+    ],
+    pendulums: [
+      { pivotX: 465, pivotY: 130, length: 255, maxAngle: 0.62, phase: 0, bobRadius: 20 },
+      { pivotX: 885, pivotY: 95, length: 220, maxAngle: 0.65, phase: Math.PI, bobRadius: 20 },
+    ],
+  },
+];
+
+export function getLevelCount() {
+  return LEVEL_DATA.length;
+}
+
+export function loadLevel(index) {
+  const safeIndex = Math.max(0, Math.min(index, LEVEL_DATA.length - 1));
+  const raw = LEVEL_DATA[safeIndex];
+
+  return {
+    index: safeIndex,
+    name: raw.name,
+    bpm: raw.bpm,
+    spawn: { ...raw.spawn },
+    portal: createPortal(raw.portal),
+    platforms: raw.platforms.map(createPlatform),
+    pearls: raw.pearls.map(createPearl),
+    pendulums: raw.pendulums.map(createPendulum),
+  };
+}
