@@ -23,6 +23,12 @@ export function createPlayer(spawn) {
 }
 
 export function createPlatform(data) {
+  const bpmSequence = Array.isArray(data.bpmSequence) && data.bpmSequence.length > 0
+    ? [...data.bpmSequence]
+    : data.targetBpm != null
+      ? [data.targetBpm]
+      : null;
+
   return {
     x: data.x,
     y: data.y,
@@ -30,7 +36,11 @@ export function createPlatform(data) {
     h: data.h,
     color: data.color || "#e06d5b",
     pulseGroup: data.pulseGroup ?? 0,
-    targetBpm: data.targetBpm ?? null,
+    targetBpm: bpmSequence ? bpmSequence[0] : null,
+    bpmSequence,
+    beatsPerShift: data.beatsPerShift ?? 8,
+    sequenceIndex: 0,
+    shiftFlash: 0,
     tolerance: data.tolerance ?? 6,
     synced: true,
   };

@@ -12,11 +12,11 @@ const LEVEL_DATA = [
     portal: { x: 1165, y: 245 },
     platforms: [
       { x: 0, y: 620, w: 360, h: 100, color: "#cf6255" },
-      { x: 430, y: 545, w: 190, h: 28, color: "#f0856d", pulseGroup: 1, targetBpm: 96, tolerance: 8 },
-      { x: 690, y: 465, w: 200, h: 28, color: "#ff9b7a", pulseGroup: 2, targetBpm: 112, tolerance: 8 },
-      { x: 950, y: 390, w: 150, h: 28, color: "#f0856d", pulseGroup: 1, targetBpm: 96, tolerance: 8 },
+      { x: 430, y: 545, w: 190, h: 28, color: "#f0856d", pulseGroup: 1, bpmSequence: [96, 112], beatsPerShift: 8, tolerance: 8 },
+      { x: 690, y: 465, w: 200, h: 28, color: "#ff9b7a", pulseGroup: 2, bpmSequence: [112, 128, 96], beatsPerShift: 8, tolerance: 8 },
+      { x: 950, y: 390, w: 150, h: 28, color: "#f0856d", pulseGroup: 1, bpmSequence: [96, 80], beatsPerShift: 6, tolerance: 8 },
       { x: 1080, y: 300, w: 200, h: 32, color: "#cf6255" },
-      { x: 250, y: 430, w: 140, h: 26, color: "#ff9b7a", pulseGroup: 2, targetBpm: 80, tolerance: 8 },
+      { x: 250, y: 430, w: 140, h: 26, color: "#ff9b7a", pulseGroup: 2, bpmSequence: [80, 96], beatsPerShift: 6, tolerance: 8 },
     ],
     pearls: [
       { x: 320, y: 380 },
@@ -35,10 +35,10 @@ const LEVEL_DATA = [
     portal: { x: 1180, y: 185 },
     platforms: [
       { x: 0, y: 630, w: 260, h: 90, color: "#b9504d" },
-      { x: 315, y: 545, w: 140, h: 26, color: "#f0856d", pulseGroup: 1, targetBpm: 112, tolerance: 7 },
-      { x: 515, y: 470, w: 150, h: 26, color: "#ff9b7a", pulseGroup: 2, targetBpm: 128, tolerance: 7 },
-      { x: 725, y: 395, w: 150, h: 26, color: "#f0856d", pulseGroup: 1, targetBpm: 112, tolerance: 7 },
-      { x: 935, y: 315, w: 140, h: 26, color: "#ff9b7a", pulseGroup: 2, targetBpm: 140, tolerance: 7 },
+      { x: 315, y: 545, w: 140, h: 26, color: "#f0856d", pulseGroup: 1, bpmSequence: [112, 96, 128], beatsPerShift: 6, tolerance: 7 },
+      { x: 515, y: 470, w: 150, h: 26, color: "#ff9b7a", pulseGroup: 2, bpmSequence: [128, 140], beatsPerShift: 6, tolerance: 7 },
+      { x: 725, y: 395, w: 150, h: 26, color: "#f0856d", pulseGroup: 1, bpmSequence: [112, 140, 96], beatsPerShift: 4, tolerance: 7 },
+      { x: 935, y: 315, w: 140, h: 26, color: "#ff9b7a", pulseGroup: 2, bpmSequence: [140, 112], beatsPerShift: 4, tolerance: 7 },
       { x: 1100, y: 240, w: 180, h: 32, color: "#b9504d" },
     ],
     pearls: [

@@ -280,8 +280,11 @@ class CoralMetronomeGame {
     // Switch / slide pendulum weight on the central metronome rail
     this._updateRailWeight(dt);
 
-    // Synchronise special reef platforms against the current BPM
+    // Synchronise special reef platforms and decay tempo-shift flash
     for (const plat of this.level.platforms) {
+      if (plat.shiftFlash > 0) {
+        plat.shiftFlash = Math.max(0, plat.shiftFlash - dt * 2.2);
+      }
       if (plat.targetBpm == null) {
         plat.synced = true;
       } else {
@@ -543,6 +546,19 @@ class CoralMetronomeGame {
       this.beatPulse = 1;
       if (playSound) {
         this.audio.playBeat(currentBeatIndex % 4 === 0);
+      }
+
+      // Advance tempo-shifting sequences on special platforms
+      for (const plat of this.level.platforms) {
+        if (!plat.bpmSequence || plat.bpmSequence.length <= 1) continue;
+        const nextIdx =
+          Math.floor(currentBeatIndex / plat.beatsPerShift) % plat.bpmSequence.length;
+        if (nextIdx !== plat.sequenceIndex) {
+          plat.sequenceIndex = nextIdx;
+          plat.targetBpm = plat.bpmSequence[nextIdx];
+          plat.shiftFlash = 1;
+          this._spawnBurst(plat.x + plat.w / 2, plat.y + plat.h / 2, "#ffb347", 8);
+        }
       }
     }
   }

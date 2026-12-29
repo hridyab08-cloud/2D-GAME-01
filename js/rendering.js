@@ -476,17 +476,42 @@ export class Renderer {
       ctx.fill();
     }
 
-    // Target BPM badge for special platforms
+    // Target BPM badge & next shift indicator for special platforms
     if (isSpecial) {
+      const hasSeq = plat.bpmSequence && plat.bpmSequence.length > 1;
+      const nextBpm = hasSeq
+        ? plat.bpmSequence[(plat.sequenceIndex + 1) % plat.bpmSequence.length]
+        : null;
+
+      // Amber flash border on tempo shift
+      if (plat.shiftFlash > 0) {
+        ctx.strokeStyle = `rgba(255, 179, 71, ${plat.shiftFlash})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.roundRect(plat.x - 2, plat.y - 2, plat.w + 4, plat.h + 4, 12);
+        ctx.stroke();
+      }
+
       ctx.textAlign = "center";
       ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = isSynced ? "#ffffff" : "#9be8f7";
-      ctx.fillText(
-        isSynced ? `${plat.targetBpm} BPM ✓` : `${plat.targetBpm} BPM`,
-        plat.x + plat.w / 2,
-        plat.y + plat.h / 2 + 4.5
-      );
+      ctx.fillStyle = plat.shiftFlash > 0.2 ? "#ffb347" : isSynced ? "#ffffff" : "#9be8f7";
+      const label = hasSeq
+        ? `${plat.targetBpm}${isSynced ? " ✓" : ""}  →  ${nextBpm}`
+        : isSynced
+          ? `${plat.targetBpm} BPM ✓`
+          : `${plat.targetBpm} BPM`;
+      ctx.fillText(label, plat.x + plat.w / 2, plat.y + plat.h / 2 + 4.5);
       ctx.textAlign = "left";
+
+      // Thin countdown bar along bottom edge showing beats until next shift
+      if (hasSeq) {
+        const beatInCycle = beatIndex % plat.beatsPerShift;
+        const progress = 1 - beatInCycle / plat.beatsPerShift;
+        ctx.fillStyle = "rgba(255, 179, 71, 0.75)";
+        ctx.beginPath();
+        ctx.roundRect(plat.x + 10, plat.y + plat.h - 4, (plat.w - 20) * progress, 2.5, 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
