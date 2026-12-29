@@ -422,11 +422,11 @@ class CoralMetronomeGame {
       }
     }
 
-    // Ordered puzzle sequence progression (only advances on the next expected synced platform)
-    const seq = this.level.puzzleSequence || [];
-    if (this.player.grounded && this.level.sequenceStep < seq.length) {
-      const expectedLabel = seq[this.level.sequenceStep];
-      const feetY = this.player.y + this.player.h;
+    // Ordered puzzle sequence progression (single sequence or dual A & B sequences)
+    const feetY = this.player.y + this.player.h;
+    const tryAdvance = (seq, stepKey) => {
+      if (!seq || this.level[stepKey] >= seq.length || !this.player.grounded) return;
+      const expectedLabel = seq[this.level[stepKey]];
       const expectedPlat = this.level.platforms.find(
         (p) => p.label === expectedLabel && p.synced !== false && p.collapseState !== "collapsed"
       );
@@ -435,8 +435,8 @@ class CoralMetronomeGame {
           this.player.x + this.player.w > expectedPlat.x + 2 &&
           this.player.x < expectedPlat.x + expectedPlat.w - 2;
         if (overlapX && Math.abs(feetY - expectedPlat.y) <= 2.5) {
-          this.level.sequenceStep += 1;
-          this.audio.playPearl(this.level.sequenceStep + 2);
+          this.level[stepKey] += 1;
+          this.audio.playPearl(this.level[stepKey] + 2);
           this._spawnBurst(
             expectedPlat.x + expectedPlat.w / 2,
             expectedPlat.y,
@@ -445,11 +445,22 @@ class CoralMetronomeGame {
           );
         }
       }
+    };
+
+    if (this.level.sequenceA && this.level.sequenceB) {
+      tryAdvance(this.level.sequenceA, "sequenceAStep");
+      tryAdvance(this.level.sequenceB, "sequenceBStep");
+    } else {
+      tryAdvance(this.level.puzzleSequence, "sequenceStep");
     }
 
-    // Check portal completion (requires ordered sequence to be complete)
+    // Check portal completion (requires ordered sequence(s) to be complete)
     const portal = this.level.portal;
-    const sequenceComplete = this.level.sequenceStep >= seq.length;
+    const sequenceComplete =
+      this.level.sequenceA && this.level.sequenceB
+        ? this.level.sequenceAStep >= this.level.sequenceA.length &&
+          this.level.sequenceBStep >= this.level.sequenceB.length
+        : this.level.sequenceStep >= (this.level.puzzleSequence || []).length;
     if (
       sequenceComplete &&
       isWithinInteractionDistance(

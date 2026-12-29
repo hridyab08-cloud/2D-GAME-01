@@ -1005,7 +1005,28 @@ export class Renderer {
     );
 
     // Ordered puzzle sequence progress bar below top-left status
-    if (level.puzzleSequence && level.puzzleSequence.length > 0) {
+    if (level.sequenceA && level.sequenceB) {
+      const fmt = (seq, step) =>
+        seq
+          .map((label, idx) =>
+            idx < step ? `${label} ✓` : idx === step ? `[${label}]` : label
+          )
+          .join(" → ");
+      const done =
+        level.sequenceAStep >= level.sequenceA.length &&
+        level.sequenceBStep >= level.sequenceB.length;
+      ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
+      ctx.beginPath();
+      ctx.roundRect(22, 86, 360, 30, 8);
+      ctx.fill();
+      ctx.fillStyle = done ? "#2de2e6" : "#ffb347";
+      ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(
+        `A: ${fmt(level.sequenceA, level.sequenceAStep)}   |   B: ${fmt(level.sequenceB, level.sequenceBStep)}`,
+        34,
+        105
+      );
+    } else if (level.puzzleSequence && level.puzzleSequence.length > 0) {
       ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
       ctx.beginPath();
       ctx.roundRect(22, 86, 360, 30, 8);

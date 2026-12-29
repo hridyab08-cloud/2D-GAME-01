@@ -116,6 +116,49 @@ const LEVEL_DATA = [
       { x: 130, y: 586, w: 46, h: 44, color: "#2d4057", accent: "#9b6bff" },
     ],
   },
+  {
+    name: "Storm Trench",
+    bpm: 92,
+    weightCount: 3,
+    bpmNodes: [
+      { label: "Calm", bpm: 62, color: "#14b8a6" },
+      { label: "Gale", bpm: 92, color: "#2de2e6" },
+      { label: "Squall", bpm: 122, color: "#ffb347" },
+      { label: "Storm", bpm: 154, color: "#ff5ca8" },
+    ],
+    spawn: { x: 75, y: 540 },
+    portal: { x: 1185, y: 295 },
+    sequenceA: ["A1", "A2"],
+    sequenceB: ["B1", "B2"],
+    platforms: [
+      { x: 0, y: 630, w: 195, h: 90, label: "START ANCHOR", isAnchor: true, color: "#1d5d6b" },
+      // Sequence A (upper path)
+      { x: 265, y: 450, w: 165, h: 26, label: "A1", color: "#2de2e6", pulseGroup: 1, bpmSequence: [62, 92], beatsPerShift: 6, tolerance: 10, unstable: false },
+      { x: 560, y: 345, w: 170, h: 26, label: "A2", color: "#ffb347", pulseGroup: 2, bpmSequence: [122, 154], beatsPerShift: 6, tolerance: 10, unstable: true },
+      // Sequence B (lower path)
+      { x: 350, y: 565, w: 165, h: 26, label: "B1", color: "#9b6bff", pulseGroup: 2, bpmSequence: [92, 62], beatsPerShift: 6, tolerance: 10, unstable: false },
+      { x: 760, y: 475, w: 170, h: 26, label: "B2", color: "#ff5ca8", pulseGroup: 1, bpmSequence: [154, 122], beatsPerShift: 6, tolerance: 10, unstable: true },
+      // Final anchor
+      { x: 1095, y: 345, w: 185, h: 32, label: "GOAL ANCHOR", isAnchor: true, color: "#1d5d6b" },
+    ],
+    pearls: [
+      { x: 348, y: 400 },
+      { x: 645, y: 295 },
+      { x: 432, y: 515 },
+      { x: 845, y: 425 },
+    ],
+    pendulums: [
+      { pivotX: 985, pivotY: 130, length: 210, maxAngle: 0.55, phase: 0, bobRadius: 18 },
+    ],
+    barriers: [
+      { x: 495, y: 365, w: 18, h: 72, axis: "y", amplitude: 60, speed: 1, period: 3.0, phase: 0 },
+      { x: 675, y: 445, w: 18, h: 72, axis: "y", amplitude: 56, speed: 1.1, period: 2.8, phase: Math.PI / 2 },
+      { x: 935, y: 370, w: 68, h: 18, axis: "x", amplitude: 58, speed: 1, period: 3.1, phase: 0.4 },
+    ],
+    boulders: [
+      { x: 120, y: 586, w: 46, h: 44, color: "#2d4057", accent: "#ff5ca8" },
+    ],
+  },
 ];
 
 const DEFAULT_BPM_NODES = [
@@ -147,14 +190,20 @@ export function loadLevel(index) {
   const initialT = bpmNodes.length > 1 ? activeNodeIndex / (bpmNodes.length - 1) : 0.5;
   const weightCount = raw.weightCount ?? 1;
   const railWeights =
-    weightCount === 2
+    weightCount === 3
       ? [
           { position: 0.0, targetPosition: 0.0, dragging: false, nearNodeIndex: 0, proximity: 1, color: "#ffb347" },
-          { position: 1.0, targetPosition: 1.0, dragging: false, nearNodeIndex: bpmNodes.length - 1, proximity: 1, color: "#9b6bff" },
+          { position: 0.5, targetPosition: 0.5, dragging: false, nearNodeIndex: Math.floor(bpmNodes.length / 2), proximity: 1, color: "#9b6bff" },
+          { position: 1.0, targetPosition: 1.0, dragging: false, nearNodeIndex: bpmNodes.length - 1, proximity: 1, color: "#ff5ca8" },
         ]
-      : [
-          { position: initialT, targetPosition: initialT, dragging: false, nearNodeIndex: activeNodeIndex, proximity: 1, color: "#ffb347" },
-        ];
+      : weightCount === 2
+        ? [
+            { position: 0.0, targetPosition: 0.0, dragging: false, nearNodeIndex: 0, proximity: 1, color: "#ffb347" },
+            { position: 1.0, targetPosition: 1.0, dragging: false, nearNodeIndex: bpmNodes.length - 1, proximity: 1, color: "#9b6bff" },
+          ]
+        : [
+            { position: initialT, targetPosition: initialT, dragging: false, nearNodeIndex: activeNodeIndex, proximity: 1, color: "#ffb347" },
+          ];
 
   return {
     index: safeIndex,
@@ -164,9 +213,15 @@ export function loadLevel(index) {
     activeNodeIndex,
     railWeight: railWeights[0],
     railWeights,
-    puzzleSequence: raw.platforms
-      .filter((p) => !p.isAnchor && p.label !== "Side Reef")
-      .map((p) => p.label),
+    sequenceA: raw.sequenceA ? [...raw.sequenceA] : null,
+    sequenceB: raw.sequenceB ? [...raw.sequenceB] : null,
+    sequenceAStep: 0,
+    sequenceBStep: 0,
+    puzzleSequence: raw.sequenceA
+      ? null
+      : raw.platforms
+          .filter((p) => !p.isAnchor && p.label !== "Side Reef")
+          .map((p) => p.label),
     sequenceStep: 0,
     spawn: { ...raw.spawn },
     portal: createPortal(raw.portal),
