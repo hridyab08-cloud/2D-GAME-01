@@ -214,8 +214,12 @@ class CoralMetronomeGame {
             this.progression.selectedLevel =
               (this.progression.selectedLevel + 1) % this.levelSummaries.length;
           } else if (this.input.getConfirmPressed()) {
-            this.audio.unlock();
-            this.progression.startNewGame(this.progression.selectedLevel);
+            if (this.progression.isLevelUnlocked(this.progression.selectedLevel)) {
+              this.audio.unlock();
+              this.progression.startNewGame(this.progression.selectedLevel);
+            } else {
+              this.audio.playHit();
+            }
           } else if (this.input.wasPressed("Escape")) {
             this.progression.setState(GAME_STATES.TITLE);
           }

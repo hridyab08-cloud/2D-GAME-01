@@ -6,6 +6,7 @@ import { getLevelCount } from "./levels.js";
 
 const BEST_SCORE_KEY = "coral_metronome_best_score";
 const SETTINGS_KEY = "coral_metronome_settings";
+const PROGRESS_KEY = "coral_metronome_progress";
 
 export const GAME_STATES = {
   BOOT: "BOOT",
@@ -49,6 +50,42 @@ export class ProgressionManager {
     this.transitionDuration = 1.4;
 
     this.settings = this._loadSettings();
+    const savedProgress = this._loadProgress();
+    this.unlockedLevels = savedProgress.unlockedLevels;
+    this.completedLevels = savedProgress.completedLevels;
+  }
+
+  _loadProgress() {
+    const defaults = { unlockedLevels: 1, completedLevels: [] };
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedLevels: Math.max(1, Math.min(getLevelCount(), parsed.unlockedLevels || 1)),
+        completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  _saveProgress() {
+    try {
+      localStorage.setItem(
+        PROGRESS_KEY,
+        JSON.stringify({
+          unlockedLevels: this.unlockedLevels,
+          completedLevels: this.completedLevels,
+        })
+      );
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  isLevelUnlocked(index) {
+    return index >= 0 && index < this.unlockedLevels;
   }
 
   _loadBestScore() {
@@ -159,6 +196,15 @@ export class ProgressionManager {
   completeLevel() {
     this.score += 250;
     this._saveBestScore();
+    if (!this.completedLevels.includes(this.levelIndex)) {
+      this.completedLevels.push(this.levelIndex);
+    }
+    this.unlockedLevels = Math.min(
+      getLevelCount(),
+      Math.max(this.unlockedLevels, this.levelIndex + 2)
+    );
+    this._saveProgress();
+
     if (this.levelIndex + 1 < getLevelCount()) {
       this.levelIndex += 1;
       this.transitionTargetLevel = this.levelIndex;

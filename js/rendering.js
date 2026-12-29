@@ -1252,38 +1252,52 @@ export class Renderer {
     ctx.font = "700 40px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText("SELECT A REEF", cx, 170);
 
-    const cardW = 300;
-    const cardH = 150;
-    const gap = 36;
+    const cardW = 210;
+    const cardH = 145;
+    const gap = 22;
     const totalW = levels.length * cardW + (levels.length - 1) * gap;
     const startX = cx - totalW / 2;
     const y = 260;
 
     levels.forEach((lvl, idx) => {
       const selected = idx === progression.selectedLevel;
+      const unlocked = progression.isLevelUnlocked(idx);
+      const completed = progression.completedLevels.includes(idx);
       const x = startX + idx * (cardW + gap);
 
-      ctx.fillStyle = selected
-        ? "rgba(20, 62, 86, 0.92)"
-        : "rgba(9, 26, 44, 0.82)";
-      ctx.strokeStyle = selected ? "#ff7f6b" : "rgba(45, 226, 230, 0.28)";
+      ctx.fillStyle = !unlocked
+        ? "rgba(8, 16, 28, 0.72)"
+        : selected
+          ? "rgba(20, 62, 86, 0.92)"
+          : "rgba(9, 26, 44, 0.82)";
+      ctx.strokeStyle = !unlocked
+        ? "rgba(155, 200, 220, 0.16)"
+        : selected
+          ? "#ff7f6b"
+          : completed
+            ? "#2de2e6"
+            : "rgba(45, 226, 230, 0.28)";
       ctx.lineWidth = selected ? 3 : 1.5;
       ctx.beginPath();
       ctx.roundRect(x, y, cardW, cardH, 16);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = selected ? "#ffb347" : "#2de2e6";
-      ctx.font = "700 15px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(`REEF ${idx + 1}`, x + cardW / 2, y + 40);
+      ctx.fillStyle = !unlocked ? "#708898" : selected ? "#ffb347" : "#2de2e6";
+      ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(
+        `REEF ${idx + 1}${completed ? " ✓" : ""}`,
+        x + cardW / 2,
+        y + 38
+      );
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "700 24px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(lvl.name, x + cardW / 2, y + 78);
+      ctx.fillStyle = unlocked ? "#ffffff" : "#8098a8";
+      ctx.font = "700 18px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(lvl.name, x + cardW / 2, y + 74);
 
-      ctx.fillStyle = "#9be8f7";
-      ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(`${lvl.bpm} BPM`, x + cardW / 2, y + 112);
+      ctx.fillStyle = unlocked ? "#9be8f7" : "#6c8290";
+      ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(unlocked ? `${lvl.bpm} BPM` : "LOCKED", x + cardW / 2, y + 108);
     });
 
     ctx.fillStyle = "#cbe9f2";
