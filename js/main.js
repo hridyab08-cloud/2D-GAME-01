@@ -27,7 +27,7 @@ class CoralMetronomeGame {
     this.world = { width: LOGICAL_WIDTH, height: LOGICAL_HEIGHT };
 
     this.renderer = new Renderer(this.canvas);
-    this.input = new InputManager();
+    this.input = new InputManager(this.canvas);
     this.audio = new AudioEngine();
     this.progression = new ProgressionManager();
     this.audio.muted = this.progression.settings.muted;
@@ -277,18 +277,8 @@ class CoralMetronomeGame {
       return;
     }
 
-    // Switch active BPM node on the central metronome rail (keys 1-5 or [ / ])
-    const nodeCount = this.level.bpmNodes.length;
-    for (let i = 0; i < nodeCount && i < 5; i++) {
-      if (this.input.wasPressed(`Digit${i + 1}`)) {
-        this._setActiveBpmNode(i);
-      }
-    }
-    if (this.input.wasPressed("BracketLeft")) {
-      this._setActiveBpmNode((this.level.activeNodeIndex - 1 + nodeCount) % nodeCount);
-    } else if (this.input.wasPressed("BracketRight")) {
-      this._setActiveBpmNode((this.level.activeNodeIndex + 1) % nodeCount);
-    }
+    // Switch / slide pendulum weight on the central metronome rail
+    this._updateRailWeight(dt);
 
     this.progression.tickRunTime(dt);
     this._updateBeatClock(dt, this.progression.settings.metronomeClick);
@@ -396,6 +386,83 @@ class CoralMetronomeGame {
     }
 
     this.input.endFrame();
+  }
+
+  _updateRailWeight(dt) {
+    const weight = this.level.railWeight;
+    const nodes = this.level.bpmNodes;
+    const nodeCount = nodes.length;
+    const railX = 415;
+    const railW = 450;
+
+    // Number keys 1-5 snap target to node
+    for (let i = 0; i < nodeCount && i < 5; i++) {
+      if (this.input.wasPressed(`Digit${i + 1}`)) {
+        weight.targetPosition = nodeCount > 1 ? i / (nodeCount - 1) : 0.5;
+      }
+    }
+
+    // [ / ] step to previous / next node
+    if (this.input.wasPressed("BracketLeft")) {
+      const next = (this.level.activeNodeIndex - 1 + nodeCount) % nodeCount;
+      weight.targetPosition = nodeCount > 1 ? next / (nodeCount - 1) : 0.5;
+    } else if (this.input.wasPressed("BracketRight")) {
+      const next = (this.level.activeNodeIndex + 1) % nodeCount;
+      weight.targetPosition = nodeCount > 1 ? next / (nodeCount - 1) : 0.5;
+    }
+
+    // Q / E smoothly slide the weight left/right
+    const slideSpeed = 0.72;
+    if (this.input.isDown("KeyQ")) {
+      weight.targetPosition = Math.max(0, weight.targetPosition - slideSpeed * dt);
+    }
+    if (this.input.isDown("KeyE")) {
+      weight.targetPosition = Math.min(1, weight.targetPosition + slideSpeed * dt);
+    }
+
+    // Pointer click & drag on the rail
+    if (
+      this.input.pointerJustPressed &&
+      this.input.pointerX >= railX - 24 &&
+      this.input.pointerX <= railX + railW + 24 &&
+      this.input.pointerY >= 14 &&
+      this.input.pointerY <= 92
+    ) {
+      weight.dragging = true;
+      this.audio.unlock();
+    }
+    if (!this.input.pointerDown) {
+      weight.dragging = false;
+    }
+    if (weight.dragging) {
+      weight.targetPosition = Math.max(
+        0,
+        Math.min(1, (this.input.pointerX - railX) / railW)
+      );
+    }
+
+    // Smooth exponential slide movement
+    weight.position +=
+      (weight.targetPosition - weight.position) * Math.min(1, dt * 14);
+
+    // Find nearest BPM node and compute proximity feedback (0..1)
+    let nearestIdx = 0;
+    let nearestDist = Infinity;
+    for (let i = 0; i < nodeCount; i++) {
+      const nodeT = nodeCount > 1 ? i / (nodeCount - 1) : 0.5;
+      const dist = Math.abs(weight.position - nodeT);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestIdx = i;
+      }
+    }
+
+    weight.nearNodeIndex = nearestIdx;
+    weight.proximity = Math.max(0, 1 - nearestDist / 0.14);
+
+    if (nearestDist < 0.085 && nearestIdx !== this.level.activeNodeIndex) {
+      this._setActiveBpmNode(nearestIdx);
+    }
   }
 
   _setActiveBpmNode(index) {

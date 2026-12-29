@@ -732,7 +732,53 @@ export class Renderer {
       ctx.fillStyle = isActive ? "#ffffff" : "#9be8f7";
       ctx.font = `${isActive ? "700" : "500"} 12px 'Segoe UI', system-ui, sans-serif`;
       ctx.fillText(`${node.bpm}`, pos.x, 76);
+
+      // Proximity lock ring when the sliding pendulum weight nears this node
+      if (level.railWeight && level.railWeight.nearNodeIndex === idx && level.railWeight.proximity > 0.2) {
+        ctx.strokeStyle = node.color;
+        ctx.globalAlpha = level.railWeight.proximity * 0.7;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 15 + (1 - level.railWeight.proximity) * 6, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
     });
+
+    // Movable pendulum weight sliding along the rail
+    if (level.railWeight) {
+      const wx = railX + level.railWeight.position * railW;
+      const near = level.railWeight.proximity;
+      const wColor = near > 0.45 ? activeNode.color : "#ffb347";
+
+      ctx.save();
+      ctx.translate(wx, railY);
+
+      // Vertical shadow stem
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(0, 14);
+      ctx.stroke();
+
+      // Glowing weight diamond/body
+      ctx.shadowColor = wColor;
+      ctx.shadowBlur = 12 + near * 14 + beatPulse * 6;
+      ctx.fillStyle = wColor;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = level.railWeight.dragging ? 2.5 : 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
 
     ctx.textAlign = "left";
     ctx.restore();

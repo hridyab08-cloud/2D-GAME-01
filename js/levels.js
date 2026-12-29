@@ -74,6 +74,7 @@ export function loadLevel(index) {
     0,
     bpmNodes.findIndex((node) => node.bpm === raw.bpm)
   );
+  const initialT = bpmNodes.length > 1 ? activeNodeIndex / (bpmNodes.length - 1) : 0.5;
 
   return {
     index: safeIndex,
@@ -81,6 +82,13 @@ export function loadLevel(index) {
     bpm: raw.bpm,
     bpmNodes,
     activeNodeIndex,
+    railWeight: {
+      position: initialT,
+      targetPosition: initialT,
+      dragging: false,
+      nearNodeIndex: activeNodeIndex,
+      proximity: 1,
+    },
     spawn: { ...raw.spawn },
     portal: createPortal(raw.portal),
     platforms: raw.platforms.map(createPlatform),
