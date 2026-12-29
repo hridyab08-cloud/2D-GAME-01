@@ -311,9 +311,12 @@ class CoralMetronomeGame {
       this.audio.unlock();
     }
 
-    const solidPlatforms = this.level.platforms.filter(
-      (plat) => plat.synced !== false && plat.collapseState !== "collapsed"
-    );
+    const solidPlatforms = [
+      ...this.level.platforms.filter(
+        (plat) => plat.synced !== false && plat.collapseState !== "collapsed"
+      ),
+      ...(this.level.boulders || []),
+    ];
     const didJump = stepPlayer(
       this.player,
       moveX,

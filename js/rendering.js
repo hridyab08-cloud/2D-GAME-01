@@ -86,9 +86,12 @@ export class Renderer {
       this._drawRailConnections(ctx, level, beatIndex, beatPulse);
     }
 
-    // 8. Coral platforms
+    // 8. Coral platforms & fixed coral boulders
     for (const plat of level.platforms) {
       this._drawPlatform(ctx, plat, beatIndex, beatPulse);
+    }
+    for (const boulder of level.boulders || []) {
+      this._drawCoralBoulder(ctx, boulder);
     }
 
     // 9. Goal portal
@@ -627,6 +630,26 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(p.bobX, p.bobY, p.bobRadius * 0.55, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawCoralBoulder(ctx, b) {
+    ctx.save();
+    ctx.fillStyle = b.color;
+    ctx.strokeStyle = "rgba(182, 240, 255, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing coral moss spots
+    ctx.fillStyle = b.accent;
+    ctx.beginPath();
+    ctx.arc(b.x + b.w * 0.28, b.y + b.h * 0.36, 4.5, 0, Math.PI * 2);
+    ctx.arc(b.x + b.w * 0.68, b.y + b.h * 0.56, 3.8, 0, Math.PI * 2);
+    ctx.arc(b.x + b.w * 0.48, b.y + b.h * 0.22, 3, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 

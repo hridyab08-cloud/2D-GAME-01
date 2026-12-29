@@ -99,6 +99,17 @@ export function createTideBarrier(data) {
   };
 }
 
+export function createCoralBoulder(data) {
+  return {
+    x: data.x,
+    y: data.y,
+    w: data.w ?? 48,
+    h: data.h ?? 42,
+    color: data.color || "#3a4d63",
+    accent: data.accent || "#ff7f6b",
+  };
+}
+
 export function createBubble(worldWidth, worldHeight) {
   return {
     x: Math.random() * worldWidth,

@@ -3,6 +3,7 @@
  * Level definitions designed for the 1280x720 logical canvas.
  */
 import {
+  createCoralBoulder,
   createPearl,
   createPendulum,
   createPlatform,
@@ -36,6 +37,9 @@ const LEVEL_DATA = [
     barriers: [
       { x: 905, y: 310, w: 22, h: 78, axis: "y", amplitude: 56, speed: 1, period: 3.2, phase: 0 },
     ],
+    boulders: [
+      { x: 210, y: 576, w: 50, h: 44, color: "#2d4057", accent: "#2de2e6" },
+    ],
   },
   {
     name: "Tidebell Trench",
@@ -63,6 +67,9 @@ const LEVEL_DATA = [
     barriers: [
       { x: 645, y: 335, w: 22, h: 74, axis: "y", amplitude: 52, speed: 1.1, period: 2.8, phase: 0.5 },
       { x: 1030, y: 205, w: 68, h: 20, axis: "x", amplitude: 60, speed: 1, period: 3.0, phase: Math.PI / 2 },
+    ],
+    boulders: [
+      { x: 170, y: 586, w: 48, h: 44, color: "#2d4057", accent: "#ff7f6b" },
     ],
   },
 ];
@@ -112,5 +119,6 @@ export function loadLevel(index) {
     pearls: raw.pearls.map(createPearl),
     pendulums: raw.pendulums.map(createPendulum),
     barriers: (raw.barriers || []).map(createTideBarrier),
+    boulders: (raw.boulders || []).map(createCoralBoulder),
   };
 }
