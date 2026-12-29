@@ -78,6 +78,14 @@ export class Renderer {
     // 7. Ambient rising bubbles with specular highlights
     this._drawBubbles(ctx, bubbles);
 
+    // 7b. Glowing conduit lines linking the Central Metronome Rail to reef puzzles
+    if (
+      progression.state === GAME_STATES.PLAYING ||
+      progression.state === GAME_STATES.PAUSED
+    ) {
+      this._drawRailConnections(ctx, level, beatIndex, beatPulse);
+    }
+
     // 8. Coral platforms
     for (const plat of level.platforms) {
       this._drawPlatform(ctx, plat, beatIndex, beatPulse);
@@ -591,6 +599,145 @@ export class Renderer {
     ctx.restore();
   }
 
+  _getRailNodePosition(level, index) {
+    const railX = 415;
+    const railW = 450;
+    const railY = 50;
+    const count = Math.max(2, level.bpmNodes.length);
+    const t = index / (count - 1);
+    return { x: railX + t * railW, y: railY, railX, railW, railY };
+  }
+
+  _drawRailConnections(ctx, level, beatIndex, beatPulse) {
+    const activeNode = level.bpmNodes[level.activeNodeIndex];
+    if (!activeNode) return;
+    const origin = this._getRailNodePosition(level, level.activeNodeIndex);
+
+    ctx.save();
+    ctx.setLineDash([7, 9]);
+    ctx.lineDashOffset = -beatIndex * 12;
+
+    // Connect active BPM node to active pulse-group coral platforms
+    for (const plat of level.platforms) {
+      if (plat.pulseGroup <= 0) continue;
+      const isActiveGroup =
+        (beatIndex % 2 === 0 && plat.pulseGroup === 1) ||
+        (beatIndex % 2 === 1 && plat.pulseGroup === 2);
+      if (!isActiveGroup) continue;
+
+      const targetX = plat.x + plat.w / 2;
+      const targetY = plat.y;
+      ctx.strokeStyle = activeNode.color;
+      ctx.globalAlpha = 0.22 + beatPulse * 0.3;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(origin.x, origin.y + 12);
+      ctx.quadraticCurveTo(
+        (origin.x + targetX) * 0.5,
+        origin.y + 95,
+        targetX,
+        targetY
+      );
+      ctx.stroke();
+    }
+
+    // Connect active BPM node to pendulum pivots
+    ctx.setLineDash([4, 7]);
+    for (const p of level.pendulums) {
+      ctx.strokeStyle = "#ff5ca8";
+      ctx.globalAlpha = 0.2 + beatPulse * 0.24;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(origin.x, origin.y + 12);
+      ctx.quadraticCurveTo(
+        (origin.x + p.pivotX) * 0.5,
+        origin.y + 52,
+        p.pivotX,
+        p.pivotY
+      );
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawMetronomeRail(ctx, level, beatPhase, beatIndex, beatPulse) {
+    const railX = 415;
+    const railW = 450;
+    const railY = 50;
+    const nodes = level.bpmNodes || [];
+    const activeNode = nodes[level.activeNodeIndex] || { bpm: level.bpm, color: "#2de2e6" };
+
+    ctx.save();
+
+    // Housing panel
+    ctx.fillStyle = "rgba(4, 16, 28, 0.72)";
+    ctx.strokeStyle = "rgba(45, 226, 230, 0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(railX - 28, 16, railW + 56, 70, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // Track line
+    const trackGrad = ctx.createLinearGradient(railX, railY, railX + railW, railY);
+    trackGrad.addColorStop(0, "rgba(20, 184, 166, 0.55)");
+    trackGrad.addColorStop(0.5, "rgba(45, 226, 230, 0.85)");
+    trackGrad.addColorStop(1, "rgba(255, 92, 168, 0.65)");
+    ctx.strokeStyle = trackGrad;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(railX, railY);
+    ctx.lineTo(railX + railW, railY);
+    ctx.stroke();
+
+    // Sweeping metronome beat cursor
+    const sweep = beatIndex % 2 === 0 ? beatPhase : 1 - beatPhase;
+    const cursorX = railX + sweep * railW;
+    ctx.fillStyle = activeNode.color;
+    ctx.shadowColor = activeNode.color;
+    ctx.shadowBlur = 14 + beatPulse * 10;
+    ctx.beginPath();
+    ctx.arc(cursorX, railY, 6 + beatPulse * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Individual BPM nodes
+    ctx.textAlign = "center";
+    nodes.forEach((node, idx) => {
+      const pos = this._getRailNodePosition(level, idx);
+      const isActive = idx === level.activeNodeIndex;
+      const r = isActive ? 10 + beatPulse * 3 : 6.5;
+
+      if (isActive) {
+        ctx.shadowColor = node.color;
+        ctx.shadowBlur = 16;
+      }
+
+      ctx.fillStyle = isActive ? node.color : "rgba(9, 30, 48, 0.95)";
+      ctx.strokeStyle = node.color;
+      ctx.lineWidth = isActive ? 2.5 : 1.8;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Key hint above node
+      ctx.fillStyle = isActive ? "#ffffff" : "rgba(182, 232, 245, 0.65)";
+      ctx.font = `${isActive ? "700" : "500"} 10px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillText(`[${idx + 1}]`, pos.x, 32);
+
+      // BPM label below node
+      ctx.fillStyle = isActive ? "#ffffff" : "#9be8f7";
+      ctx.font = `${isActive ? "700" : "500"} 12px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillText(`${node.bpm}`, pos.x, 76);
+    });
+
+    ctx.textAlign = "left";
+    ctx.restore();
+  }
+
   _drawHUD(ctx, level, progression, beatPhase, beatIndex, beatPulse, muted) {
     ctx.save();
     // Top-left status bar
@@ -611,21 +758,8 @@ export class Renderer {
       66
     );
 
-    // Top-center metronome beat indicator
-    const centerX = this.width / 2;
-    const centerY = 48;
-    const ringRadius = 18 + beatPulse * 10;
-
-    ctx.strokeStyle = beatIndex % 4 === 0 ? "#ff9b7a" : "#7cf6ff";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, ringRadius, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, 4 + (1 - beatPhase) * 3, 0, Math.PI * 2);
-    ctx.fill();
+    // Central horizontal Metronome Rail with BPM nodes
+    this._drawMetronomeRail(ctx, level, beatPhase, beatIndex, beatPulse);
 
     // Top-right mute & controls hint
     ctx.fillStyle = "rgba(4, 20, 31, 0.58)";

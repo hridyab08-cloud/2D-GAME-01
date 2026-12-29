@@ -54,6 +54,14 @@ const LEVEL_DATA = [
   },
 ];
 
+const DEFAULT_BPM_NODES = [
+  { label: "Drift", bpm: 80, color: "#14b8a6" },
+  { label: "Tide", bpm: 96, color: "#2de2e6" },
+  { label: "Pulse", bpm: 112, color: "#ffb347" },
+  { label: "Surge", bpm: 128, color: "#ff7f6b" },
+  { label: "Abyss", bpm: 140, color: "#ff5ca8" },
+];
+
 export function getLevelCount() {
   return LEVEL_DATA.length;
 }
@@ -61,11 +69,18 @@ export function getLevelCount() {
 export function loadLevel(index) {
   const safeIndex = Math.max(0, Math.min(index, LEVEL_DATA.length - 1));
   const raw = LEVEL_DATA[safeIndex];
+  const bpmNodes = (raw.bpmNodes || DEFAULT_BPM_NODES).map((node) => ({ ...node }));
+  const activeNodeIndex = Math.max(
+    0,
+    bpmNodes.findIndex((node) => node.bpm === raw.bpm)
+  );
 
   return {
     index: safeIndex,
     name: raw.name,
     bpm: raw.bpm,
+    bpmNodes,
+    activeNodeIndex,
     spawn: { ...raw.spawn },
     portal: createPortal(raw.portal),
     platforms: raw.platforms.map(createPlatform),

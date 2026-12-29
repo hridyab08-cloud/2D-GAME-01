@@ -277,6 +277,19 @@ class CoralMetronomeGame {
       return;
     }
 
+    // Switch active BPM node on the central metronome rail (keys 1-5 or [ / ])
+    const nodeCount = this.level.bpmNodes.length;
+    for (let i = 0; i < nodeCount && i < 5; i++) {
+      if (this.input.wasPressed(`Digit${i + 1}`)) {
+        this._setActiveBpmNode(i);
+      }
+    }
+    if (this.input.wasPressed("BracketLeft")) {
+      this._setActiveBpmNode((this.level.activeNodeIndex - 1 + nodeCount) % nodeCount);
+    } else if (this.input.wasPressed("BracketRight")) {
+      this._setActiveBpmNode((this.level.activeNodeIndex + 1) % nodeCount);
+    }
+
     this.progression.tickRunTime(dt);
     this._updateBeatClock(dt, this.progression.settings.metronomeClick);
     this._updateAtmosphere(dt);
@@ -383,6 +396,17 @@ class CoralMetronomeGame {
     }
 
     this.input.endFrame();
+  }
+
+  _setActiveBpmNode(index) {
+    if (index === this.level.activeNodeIndex) return;
+    const node = this.level.bpmNodes[index];
+    if (!node) return;
+    this.level.activeNodeIndex = index;
+    this.level.bpm = node.bpm;
+    this.beatPulse = 1;
+    this.audio.unlock();
+    this.audio.playBeat(true);
   }
 
   _handlePlayerHit() {
