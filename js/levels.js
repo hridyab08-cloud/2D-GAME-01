@@ -2,7 +2,13 @@
  * levels.js
  * Level definitions designed for the 1280x720 logical canvas.
  */
-import { createPearl, createPendulum, createPlatform, createPortal } from "./entities.js";
+import {
+  createPearl,
+  createPendulum,
+  createPlatform,
+  createPortal,
+  createTideBarrier,
+} from "./entities.js";
 
 const LEVEL_DATA = [
   {
@@ -27,6 +33,9 @@ const LEVEL_DATA = [
     pendulums: [
       { pivotX: 650, pivotY: 140, length: 250, maxAngle: 0.55, phase: 0, bobRadius: 20 },
     ],
+    barriers: [
+      { x: 905, y: 310, w: 22, h: 78, axis: "y", amplitude: 56, speed: 1, period: 3.2, phase: 0 },
+    ],
   },
   {
     name: "Tidebell Trench",
@@ -50,6 +59,10 @@ const LEVEL_DATA = [
     pendulums: [
       { pivotX: 465, pivotY: 130, length: 255, maxAngle: 0.62, phase: 0, bobRadius: 20 },
       { pivotX: 885, pivotY: 95, length: 220, maxAngle: 0.65, phase: Math.PI, bobRadius: 20 },
+    ],
+    barriers: [
+      { x: 645, y: 335, w: 22, h: 74, axis: "y", amplitude: 52, speed: 1.1, period: 2.8, phase: 0.5 },
+      { x: 1030, y: 205, w: 68, h: 20, axis: "x", amplitude: 60, speed: 1, period: 3.0, phase: Math.PI / 2 },
     ],
   },
 ];
@@ -94,5 +107,6 @@ export function loadLevel(index) {
     platforms: raw.platforms.map(createPlatform),
     pearls: raw.pearls.map(createPearl),
     pendulums: raw.pendulums.map(createPendulum),
+    barriers: (raw.barriers || []).map(createTideBarrier),
   };
 }

@@ -8,10 +8,12 @@ import { createAmbientMote, createBubble, createParticle, createPlayer } from ".
 import { InputManager } from "./input.js";
 import { getLevelCount, loadLevel } from "./levels.js";
 import {
+  aabbOverlap,
   circleRectOverlap,
   isWithinInteractionDistance,
   stepPlayer,
   updatePendulum,
+  updateTideBarrier,
 } from "./physics.js";
 import { GAME_STATES, MENU_ITEMS, ProgressionManager } from "./progression.js";
 import { Renderer } from "./rendering.js";
@@ -385,6 +387,15 @@ class CoralMetronomeGame {
         this.player.invulnTimer <= 0 &&
         circleRectOverlap(p.bobX, p.bobY, p.bobRadius - 3, this.player)
       ) {
+        this._handlePlayerHit();
+        break;
+      }
+    }
+
+    // Update calcifying tide barriers & check contact
+    for (const barrier of this.level.barriers || []) {
+      updateTideBarrier(barrier, this.progression.runTime);
+      if (this.player.invulnTimer <= 0 && aabbOverlap(this.player, barrier)) {
         this._handlePlayerHit();
         break;
       }

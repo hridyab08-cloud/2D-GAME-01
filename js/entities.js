@@ -83,6 +83,22 @@ export function createPortal(data) {
   };
 }
 
+export function createTideBarrier(data) {
+  return {
+    baseX: data.x,
+    baseY: data.y,
+    x: data.x,
+    y: data.y,
+    w: data.w ?? 26,
+    h: data.h ?? 86,
+    axis: data.axis || "y", // "x" or "y"
+    speed: data.speed ?? 1,
+    amplitude: data.amplitude ?? 60,
+    period: data.period ?? 3.0,
+    phase: data.phase ?? 0,
+  };
+}
+
 export function createBubble(worldWidth, worldHeight) {
   return {
     x: Math.random() * worldWidth,

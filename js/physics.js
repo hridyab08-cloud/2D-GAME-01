@@ -192,6 +192,19 @@ export function updatePendulum(pendulum, beatTime) {
   pendulum.bobY = pendulum.pivotY + Math.cos(angle) * pendulum.length;
 }
 
+export function updateTideBarrier(barrier, time) {
+  const angular = (Math.PI * 2) / Math.max(0.1, barrier.period);
+  const offset =
+    Math.sin(time * angular * barrier.speed + barrier.phase) * barrier.amplitude;
+  if (barrier.axis === "x") {
+    barrier.x = barrier.baseX + offset;
+    barrier.y = barrier.baseY;
+  } else {
+    barrier.x = barrier.baseX;
+    barrier.y = barrier.baseY + offset;
+  }
+}
+
 export function aabbOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }

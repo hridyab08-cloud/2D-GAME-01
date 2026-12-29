@@ -101,9 +101,12 @@ export class Renderer {
       }
     }
 
-    // 11. Metronome pendulums
+    // 11. Metronome pendulums & calcifying tide barriers
     for (const p of level.pendulums) {
       this._drawPendulum(ctx, p, beatPulse);
+    }
+    for (const barrier of level.barriers || []) {
+      this._drawTideBarrier(ctx, barrier, beatPulse);
     }
 
     // 12. Player
@@ -624,6 +627,43 @@ export class Renderer {
     ctx.beginPath();
     ctx.arc(p.bobX, p.bobY, p.bobRadius * 0.55, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawTideBarrier(ctx, b, beatPulse) {
+    ctx.save();
+
+    // Subtle motion track line
+    ctx.strokeStyle = "rgba(155, 107, 255, 0.25)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    if (b.axis === "x") {
+      ctx.moveTo(b.baseX - b.amplitude + b.w / 2, b.baseY + b.h / 2);
+      ctx.lineTo(b.baseX + b.amplitude + b.w / 2, b.baseY + b.h / 2);
+    } else {
+      ctx.moveTo(b.baseX + b.w / 2, b.baseY - b.amplitude + b.h / 2);
+      ctx.lineTo(b.baseX + b.w / 2, b.baseY + b.amplitude + b.h / 2);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Calcified barrier body
+    ctx.shadowColor = "#9b6bff";
+    ctx.shadowBlur = 12 + beatPulse * 6;
+    const grad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    grad.addColorStop(0, "#9b6bff");
+    grad.addColorStop(0.5, "#ff5ca8");
+    grad.addColorStop(1, "#6b3fa0");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(b.x, b.y, b.w, b.h, 8);
+    ctx.fill();
+
+    ctx.strokeStyle = "#f2dcff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
     ctx.restore();
   }
 
