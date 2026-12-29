@@ -429,22 +429,66 @@ export class Renderer {
   }
 
   _drawPlatform(ctx, plat, beatIndex, beatPulse) {
+    const isSpecial = plat.targetBpm != null;
+    const isSynced = plat.synced !== false;
     const isActiveGroup =
-      plat.pulseGroup > 0 && ((beatIndex % 2 === 0 && plat.pulseGroup === 1) || (beatIndex % 2 === 1 && plat.pulseGroup === 2));
+      plat.pulseGroup > 0 &&
+      ((beatIndex % 2 === 0 && plat.pulseGroup === 1) ||
+        (beatIndex % 2 === 1 && plat.pulseGroup === 2));
 
     ctx.save();
-    ctx.fillStyle = plat.color;
-    ctx.beginPath();
-    ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
-    ctx.fill();
 
-    // Top highlight ridge
-    ctx.fillStyle = isActiveGroup
-      ? `rgba(255, 232, 198, ${0.45 + beatPulse * 0.4})`
-      : "rgba(255, 224, 210, 0.25)";
-    ctx.beginPath();
-    ctx.roundRect(plat.x + 6, plat.y + 3, plat.w - 12, 6, 4);
-    ctx.fill();
+    if (isSpecial && !isSynced) {
+      // Unsynchronised ghost state
+      ctx.fillStyle = "rgba(18, 42, 62, 0.35)";
+      ctx.strokeStyle = "rgba(155, 220, 240, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      // Solid / synchronised state
+      if (isSpecial) {
+        ctx.shadowColor = "#2de2e6";
+        ctx.shadowBlur = 12 + beatPulse * 8;
+      }
+      ctx.fillStyle = plat.color;
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      if (isSpecial) {
+        ctx.strokeStyle = "#7cf6ff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Top highlight ridge
+      ctx.fillStyle = isActiveGroup
+        ? `rgba(255, 232, 198, ${0.55 + beatPulse * 0.35})`
+        : "rgba(255, 224, 210, 0.25)";
+      ctx.beginPath();
+      ctx.roundRect(plat.x + 6, plat.y + 3, plat.w - 12, 6, 4);
+      ctx.fill();
+    }
+
+    // Target BPM badge for special platforms
+    if (isSpecial) {
+      ctx.textAlign = "center";
+      ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillStyle = isSynced ? "#ffffff" : "#9be8f7";
+      ctx.fillText(
+        isSynced ? `${plat.targetBpm} BPM ✓` : `${plat.targetBpm} BPM`,
+        plat.x + plat.w / 2,
+        plat.y + plat.h / 2 + 4.5
+      );
+      ctx.textAlign = "left";
+    }
+
     ctx.restore();
   }
 

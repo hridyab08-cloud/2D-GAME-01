@@ -280,6 +280,15 @@ class CoralMetronomeGame {
     // Switch / slide pendulum weight on the central metronome rail
     this._updateRailWeight(dt);
 
+    // Synchronise special reef platforms against the current BPM
+    for (const plat of this.level.platforms) {
+      if (plat.targetBpm == null) {
+        plat.synced = true;
+      } else {
+        plat.synced = Math.abs(this.level.bpm - plat.targetBpm) <= plat.tolerance;
+      }
+    }
+
     this.progression.tickRunTime(dt);
     this._updateBeatClock(dt, this.progression.settings.metronomeClick);
     this._updateAtmosphere(dt);
@@ -297,6 +306,7 @@ class CoralMetronomeGame {
       this.audio.unlock();
     }
 
+    const solidPlatforms = this.level.platforms.filter((plat) => plat.synced !== false);
     const didJump = stepPlayer(
       this.player,
       moveX,
@@ -304,7 +314,7 @@ class CoralMetronomeGame {
       jumpHeld,
       onBeat,
       dt,
-      this.level.platforms,
+      solidPlatforms,
       this.world
     );
 

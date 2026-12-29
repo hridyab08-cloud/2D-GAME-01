@@ -30,6 +30,9 @@ export function createPlatform(data) {
     h: data.h,
     color: data.color || "#e06d5b",
     pulseGroup: data.pulseGroup ?? 0,
+    targetBpm: data.targetBpm ?? null,
+    tolerance: data.tolerance ?? 6,
+    synced: true,
   };
 }
 
