@@ -937,16 +937,16 @@ export class Renderer {
       }
     });
 
-    // Movable pendulum weight sliding along the rail
-    if (level.railWeight) {
-      const wx = railX + level.railWeight.position * railW;
-      const near = level.railWeight.proximity;
-      const wColor = near > 0.45 ? activeNode.color : "#ffb347";
+    // Movable pendulum weight(s) sliding along the rail
+    const weights = level.railWeights || (level.railWeight ? [level.railWeight] : []);
+    weights.forEach((w, wIdx) => {
+      const wx = railX + w.position * railW;
+      const near = w.proximity;
+      const wColor = w.color || (near > 0.45 ? activeNode.color : "#ffb347");
 
       ctx.save();
       ctx.translate(wx, railY);
 
-      // Vertical shadow stem
       ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -954,12 +954,11 @@ export class Renderer {
       ctx.lineTo(0, 14);
       ctx.stroke();
 
-      // Glowing weight diamond/body
       ctx.shadowColor = wColor;
       ctx.shadowBlur = 12 + near * 14 + beatPulse * 6;
       ctx.fillStyle = wColor;
       ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = level.railWeight.dragging ? 2.5 : 1.6;
+      ctx.lineWidth = w.dragging ? 2.5 : 1.6;
       ctx.beginPath();
       ctx.moveTo(0, -14);
       ctx.lineTo(10, 0);
@@ -969,15 +968,17 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
 
-      // Live BPM readout badge following the weight
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`${level.bpm}`, 0, -20);
+      // Show live calculated BPM above primary weight
+      if (wIdx === 0) {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${level.bpm}`, 0, -20);
+      }
 
       ctx.restore();
-    }
+    });
 
     ctx.textAlign = "left";
     ctx.restore();

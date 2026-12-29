@@ -78,6 +78,44 @@ const LEVEL_DATA = [
       { x: 140, y: 586, w: 48, h: 44, color: "#2d4057", accent: "#ff7f6b" },
     ],
   },
+  {
+    name: "Syncopated Spire",
+    bpm: 104,
+    weightCount: 2,
+    bpmNodes: [
+      { label: "Abyss", bpm: 64, color: "#14b8a6" },
+      { label: "Core", bpm: 104, color: "#ffb347" },
+      { label: "Overdrive", bpm: 144, color: "#ff5ca8" },
+    ],
+    spawn: { x: 75, y: 540 },
+    portal: { x: 1185, y: 170 },
+    platforms: [
+      { x: 0, y: 630, w: 205, h: 90, label: "START ANCHOR", isAnchor: true, color: "#1d5d6b" },
+      { x: 250, y: 540, w: 140, h: 26, label: "Spire I", color: "#14b8a6", pulseGroup: 1, bpmSequence: [64, 104], beatsPerShift: 4, tolerance: 9, unstable: false },
+      { x: 435, y: 455, w: 140, h: 26, label: "Spire II", color: "#ffb347", pulseGroup: 2, bpmSequence: [104, 144], beatsPerShift: 4, tolerance: 9, unstable: true },
+      { x: 625, y: 375, w: 140, h: 26, label: "Spire III", color: "#ff5ca8", pulseGroup: 1, bpmSequence: [144, 64], beatsPerShift: 4, tolerance: 9, unstable: false },
+      { x: 810, y: 300, w: 140, h: 26, label: "Spire IV", color: "#ffb347", pulseGroup: 2, bpmSequence: [104, 64], beatsPerShift: 4, tolerance: 9, unstable: true },
+      { x: 965, y: 245, w: 130, h: 26, label: "Spire V", color: "#ff5ca8", pulseGroup: 1, bpmSequence: [144, 104], beatsPerShift: 4, tolerance: 9, unstable: false },
+      { x: 1115, y: 220, w: 165, h: 32, label: "GOAL ANCHOR", isAnchor: true, color: "#1d5d6b" },
+    ],
+    pearls: [
+      { x: 320, y: 490 },
+      { x: 505, y: 405 },
+      { x: 695, y: 325 },
+      { x: 880, y: 250 },
+      { x: 1030, y: 195 },
+    ],
+    pendulums: [
+      { pivotX: 605, pivotY: 115, length: 225, maxAngle: 0.56, phase: 0, bobRadius: 18 },
+    ],
+    barriers: [
+      { x: 405, y: 425, w: 18, h: 68, axis: "y", amplitude: 52, speed: 1, period: 3.0, phase: 0 },
+      { x: 780, y: 265, w: 18, h: 66, axis: "y", amplitude: 48, speed: 1.05, period: 2.8, phase: Math.PI / 2 },
+    ],
+    boulders: [
+      { x: 130, y: 586, w: 46, h: 44, color: "#2d4057", accent: "#9b6bff" },
+    ],
+  },
 ];
 
 const DEFAULT_BPM_NODES = [
@@ -94,6 +132,12 @@ export function getLevelCount() {
 
 export function loadLevel(index) {
   const safeIndex = Math.max(0, Math.min(index, LEVEL_DATA.length - 1));
+  const raw = LEVEL_DATA[safeIndexexport function getLevelCount() {
+  return LEVEL_DATA.length;
+}
+
+export function loadLevel(index) {
+  const safeIndex = Math.max(0, Math.min(index, LEVEL_DATA.length - 1));
   const raw = LEVEL_DATA[safeIndex];
   const bpmNodes = (raw.bpmNodes || DEFAULT_BPM_NODES).map((node) => ({ ...node }));
   const activeNodeIndex = Math.max(
@@ -101,6 +145,16 @@ export function loadLevel(index) {
     bpmNodes.findIndex((node) => node.bpm === raw.bpm)
   );
   const initialT = bpmNodes.length > 1 ? activeNodeIndex / (bpmNodes.length - 1) : 0.5;
+  const weightCount = raw.weightCount ?? 1;
+  const railWeights =
+    weightCount === 2
+      ? [
+          { position: 0.0, targetPosition: 0.0, dragging: false, nearNodeIndex: 0, proximity: 1, color: "#ffb347" },
+          { position: 1.0, targetPosition: 1.0, dragging: false, nearNodeIndex: bpmNodes.length - 1, proximity: 1, color: "#9b6bff" },
+        ]
+      : [
+          { position: initialT, targetPosition: initialT, dragging: false, nearNodeIndex: activeNodeIndex, proximity: 1, color: "#ffb347" },
+        ];
 
   return {
     index: safeIndex,
@@ -108,13 +162,8 @@ export function loadLevel(index) {
     bpm: raw.bpm,
     bpmNodes,
     activeNodeIndex,
-    railWeight: {
-      position: initialT,
-      targetPosition: initialT,
-      dragging: false,
-      nearNodeIndex: activeNodeIndex,
-      proximity: 1,
-    },
+    railWeight: railWeights[0],
+    railWeights,
     puzzleSequence: raw.platforms
       .filter((p) => !p.isAnchor && p.label !== "Side Reef")
       .map((p) => p.label),

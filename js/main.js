@@ -468,38 +468,50 @@ class CoralMetronomeGame {
   }
 
   _updateRailWeight(dt) {
-    const weight = this.level.railWeight;
+    const weights = this.level.railWeights || [this.level.railWeight];
+    const primary = weights[0];
+    const secondary = weights[1] || null;
     const nodes = this.level.bpmNodes;
     const nodeCount = nodes.length;
     const railX = 415;
     const railW = 450;
 
-    // Number keys 1-5 snap target to node
+    // Number keys 1-5 snap primary weight to node
     for (let i = 0; i < nodeCount && i < 5; i++) {
       if (this.input.wasPressed(`Digit${i + 1}`)) {
-        weight.targetPosition = nodeCount > 1 ? i / (nodeCount - 1) : 0.5;
+        primary.targetPosition = nodeCount > 1 ? i / (nodeCount - 1) : 0.5;
       }
     }
 
-    // [ / ] step to previous / next node
+    // [ / ] step primary weight to previous / next node
     if (this.input.wasPressed("BracketLeft")) {
       const next = (this.level.activeNodeIndex - 1 + nodeCount) % nodeCount;
-      weight.targetPosition = nodeCount > 1 ? next / (nodeCount - 1) : 0.5;
+      primary.targetPosition = nodeCount > 1 ? next / (nodeCount - 1) : 0.5;
     } else if (this.input.wasPressed("BracketRight")) {
       const next = (this.level.activeNodeIndex + 1) % nodeCount;
-      weight.targetPosition = nodeCount > 1 ? next / (nodeCount - 1) : 0.5;
+      primary.targetPosition = nodeCount > 1 ? next / (nodeCount - 1) : 0.5;
     }
 
-    // Q / E smoothly slide the weight left/right
+    // Q / E smoothly slide primary weight left/right
     const slideSpeed = 0.72;
     if (this.input.isDown("KeyQ")) {
-      weight.targetPosition = Math.max(0, weight.targetPosition - slideSpeed * dt);
+      primary.targetPosition = Math.max(0, primary.targetPosition - slideSpeed * dt);
     }
     if (this.input.isDown("KeyE")) {
-      weight.targetPosition = Math.min(1, weight.targetPosition + slideSpeed * dt);
+      primary.targetPosition = Math.min(1, primary.targetPosition + slideSpeed * dt);
     }
 
-    // Pointer click & drag on the rail
+    // Z / C smoothly slide secondary weight (Level 3 dual-weight rail)
+    if (secondary) {
+      if (this.input.isDown("KeyZ")) {
+        secondary.targetPosition = Math.max(0, secondary.targetPosition - slideSpeed * dt);
+      }
+      if (this.input.isDown("KeyC")) {
+        secondary.targetPosition = Math.min(1, secondary.targetPosition + slideSpeed * dt);
+      }
+    }
+
+    // Pointer click & drag nearest weight on the rail
     if (
       this.input.pointerJustPressed &&
       this.input.pointerX >= railX - 24 &&
@@ -507,44 +519,56 @@ class CoralMetronomeGame {
       this.input.pointerY >= 14 &&
       this.input.pointerY <= 92
     ) {
-      weight.dragging = true;
+      let closest = weights[0];
+      let bestDist = Infinity;
+      for (const w of weights) {
+        const wx = railX + w.position * railW;
+        const d = Math.abs(this.input.pointerX - wx);
+        if (d < bestDist) {
+          bestDist = d;
+          closest = w;
+        }
+      }
+      closest.dragging = true;
       this.audio.unlock();
     }
     if (!this.input.pointerDown) {
-      weight.dragging = false;
+      for (const w of weights) w.dragging = false;
     }
-    if (weight.dragging) {
-      weight.targetPosition = Math.max(
-        0,
-        Math.min(1, (this.input.pointerX - railX) / railW)
-      );
-    }
-
-    // Smooth exponential slide movement
-    weight.position +=
-      (weight.targetPosition - weight.position) * Math.min(1, dt * 14);
-
-    // Continuously calculate BPM from the weight's position between adjacent metronome nodes
-    const calculatedBpm = this._calculateBpmFromWeight(weight.position, nodes);
-    this.level.bpm = calculatedBpm;
-
-    // Find nearest BPM node and compute proximity feedback (0..1)
-    let nearestIdx = 0;
-    let nearestDist = Infinity;
-    for (let i = 0; i < nodeCount; i++) {
-      const nodeT = nodeCount > 1 ? i / (nodeCount - 1) : 0.5;
-      const dist = Math.abs(weight.position - nodeT);
-      if (dist < nearestDist) {
-        nearestDist = dist;
-        nearestIdx = i;
+    for (const w of weights) {
+      if (w.dragging) {
+        w.targetPosition = Math.max(
+          0,
+          Math.min(1, (this.input.pointerX - railX) / railW)
+        );
       }
+      w.position += (w.targetPosition - w.position) * Math.min(1, dt * 14);
     }
 
-    weight.nearNodeIndex = nearestIdx;
-    weight.proximity = Math.max(0, 1 - nearestDist / 0.14);
+    // Continuously calculate BPM (average of all active weights on the rail)
+    const avgPosition =
+      weights.reduce((sum, w) => sum + w.position, 0) / weights.length;
+    this.level.bpm = this._calculateBpmFromWeight(avgPosition, nodes);
 
-    if (nearestIdx !== this.level.activeNodeIndex && nearestDist < 0.085) {
-      this.level.activeNodeIndex = nearestIdx;
+    // Nearest BPM node proximity feedback for each weight
+    for (const w of weights) {
+      let nearestIdx = 0;
+      let nearestDist = Infinity;
+      for (let i = 0; i < nodeCount; i++) {
+        const nodeT = nodeCount > 1 ? i / (nodeCount - 1) : 0.5;
+        const dist = Math.abs(w.position - nodeT);
+        if (dist < nearestDist) {
+          nearestDist = dist;
+          nearestIdx = i;
+        }
+      }
+      w.nearNodeIndex = nearestIdx;
+      w.proximity = Math.max(0, 1 - nearestDist / 0.14);
+    }
+
+    const avgNearest = primary.nearNodeIndex;
+    if (avgNearest !== this.level.activeNodeIndex && primary.proximity > 0.35) {
+      this.level.activeNodeIndex = avgNearest;
       this.beatPulse = Math.max(this.beatPulse, 0.75);
     }
   }
