@@ -290,7 +290,11 @@ class CoralMetronomeGame {
       if (plat.targetBpm == null) {
         plat.synced = true;
       } else {
+        const wasSynced = plat.synced;
         plat.synced = Math.abs(this.level.bpm - plat.targetBpm) <= plat.tolerance;
+        if (!wasSynced && plat.synced) {
+          this.audio.playSync();
+        }
       }
     }
 
@@ -340,13 +344,14 @@ class CoralMetronomeGame {
         if (overlapX && Math.abs(feetY - plat.y) <= 2.5) {
           plat.collapseState = "cracking";
           plat.collapseTimer = 0;
+          this.audio.playCollapseStart();
         }
       } else if (plat.collapseState === "cracking") {
         plat.collapseTimer += dt;
         if (plat.collapseTimer >= plat.collapseDuration) {
           plat.collapseState = "collapsed";
           this._spawnBurst(plat.x + plat.w / 2, plat.y + plat.h / 2, "#ff5ca8", 18);
-          this.audio.playHit();
+          this.audio.playCollapseDrop();
         }
       }
     }
@@ -399,6 +404,7 @@ class CoralMetronomeGame {
     for (const barrier of this.level.barriers || []) {
       updateTideBarrier(barrier, this.progression.runTime);
       if (this.player.invulnTimer <= 0 && aabbOverlap(this.player, barrier)) {
+        this.audio.playBarrierHit();
         this._handlePlayerHit();
         break;
       }
@@ -682,6 +688,7 @@ class CoralMetronomeGame {
           plat.sequenceIndex = nextIdx;
           plat.targetBpm = plat.bpmSequence[nextIdx];
           plat.shiftFlash = 1;
+          this.audio.playTempoShift();
           this._spawnBurst(plat.x + plat.w / 2, plat.y + plat.h / 2, "#ffb347", 8);
         }
       }
