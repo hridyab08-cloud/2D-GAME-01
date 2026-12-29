@@ -986,22 +986,74 @@ export class Renderer {
 
   _drawHUD(ctx, level, progression, beatPhase, beatIndex, beatPulse, muted) {
     ctx.save();
-    // Top-left status bar
-    ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
+
+    // Determine next expected target platform for Target BPM & sync badge
+    let nextLabel = null;
+    if (level.sequences) {
+      for (const s of level.sequences) {
+        if (s.progress < s.steps.length) {
+          nextLabel = s.steps[s.progress];
+          break;
+        }
+      }
+    } else if (level.sequenceA && level.sequenceB) {
+      if (level.sequenceAStep < level.sequenceA.length) {
+        nextLabel = level.sequenceA[level.sequenceAStep];
+      } else if (level.sequenceBStep < level.sequenceB.length) {
+        nextLabel = level.sequenceB[level.sequenceBStep];
+      }
+    } else if (level.puzzleSequence && level.sequenceStep < level.puzzleSequence.length) {
+      nextLabel = level.puzzleSequence[level.sequenceStep];
+    }
+
+    const nextPlat = nextLabel
+      ? level.platforms.find((p) => p.label === nextLabel)
+      : null;
+    const specialPlats = level.platforms.filter((p) => p.targetBpm != null);
+    const syncedCount = specialPlats.filter((p) => p.synced !== false).length;
+    const crackingCount = specialPlats.filter((p) => p.collapseState === "cracking").length;
+    const activeNode = level.bpmNodes[level.activeNodeIndex] || { label: "Node", bpm: level.bpm };
+
+    // Top-left status bar (compact, non-intrusive)
+    ctx.fillStyle = "rgba(4, 20, 31, 0.7)";
+    ctx.strokeStyle = "rgba(45, 226, 230, 0.25)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(22, 20, 360, 58, 12);
+    ctx.roundRect(18, 16, 372, 68, 12);
     ctx.fill();
+    ctx.stroke();
 
     ctx.fillStyle = "#eaf8ff";
-    ctx.font = "600 18px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(`Reef ${level.index + 1}: ${level.name}`, 38, 45);
+    ctx.font = "700 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`Reef ${level.index + 1}: ${level.name}`, 32, 37);
 
+    // Sync status pill on top-right of left panel
+    const isTargetSynced = nextPlat ? nextPlat.synced !== false : true;
+    ctx.fillStyle = isTargetSynced
+      ? "rgba(45, 226, 230, 0.2)"
+      : "rgba(255, 127, 107, 0.22)";
+    ctx.beginPath();
+    ctx.roundRect(284, 23, 94, 20, 6);
+    ctx.fill();
+    ctx.fillStyle = isTargetSynced ? "#2de2e6" : "#ff9b7a";
+    ctx.font = "700 10.5px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(isTargetSynced ? "SYNCED ✓" : "OFF SYNC", 331, 37);
+    ctx.textAlign = "left";
+
+    // Current BPM vs Target BPM line
+    const targetText = nextPlat ? `${nextPlat.targetBpm} BPM (${nextPlat.label})` : "PORTAL OPEN";
     ctx.fillStyle = "#9be8f7";
-    ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "600 12.5px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`BPM ${level.bpm}  •  Target: ${targetText}`, 32, 56);
+
+    // Score, pearls, lives
+    ctx.fillStyle = "#cbe9f2";
+    ctx.font = "500 12px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText(
-      `Score ${progression.score}   •   Pearls ${progression.pearlsCollected}/${progression.pearlsTotal}   •   Lives ${"♥".repeat(progression.lives)}   •   ${level.bpm} BPM`,
-      38,
-      66
+      `Score ${progression.score}  •  Pearls ${progression.pearlsCollected}/${progression.pearlsTotal}  •  Lives ${"♥".repeat(progression.lives)}`,
+      32,
+      74
     );
 
     // Ordered puzzle sequence progress bar below top-left status
@@ -1014,13 +1066,13 @@ export class Renderer {
           )
           .join("→");
       const done = level.sequences.every((s) => s.progress >= s.steps.length);
-      ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
+      ctx.fillStyle = "rgba(4, 20, 31, 0.68)";
       ctx.beginPath();
-      ctx.roundRect(22, 86, 470, 30, 8);
+      ctx.roundRect(18, 90, 440, 26, 8);
       ctx.fill();
       ctx.fillStyle = done ? "#2de2e6" : "#ffb347";
-      ctx.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(level.sequences.map(fmtSeq).join("  |  "), 34, 105);
+      ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(level.sequences.map(fmtSeq).join("  |  "), 30, 107);
     } else if (level.sequenceA && level.sequenceB) {
       const fmt = (seq, step) =>
         seq
@@ -1031,21 +1083,21 @@ export class Renderer {
       const done =
         level.sequenceAStep >= level.sequenceA.length &&
         level.sequenceBStep >= level.sequenceB.length;
-      ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
+      ctx.fillStyle = "rgba(4, 20, 31, 0.68)";
       ctx.beginPath();
-      ctx.roundRect(22, 86, 360, 30, 8);
+      ctx.roundRect(18, 90, 372, 26, 8);
       ctx.fill();
       ctx.fillStyle = done ? "#2de2e6" : "#ffb347";
-      ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
       ctx.fillText(
         `A: ${fmt(level.sequenceA, level.sequenceAStep)}   |   B: ${fmt(level.sequenceB, level.sequenceBStep)}`,
-        34,
-        105
+        30,
+        107
       );
     } else if (level.puzzleSequence && level.puzzleSequence.length > 0) {
-      ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
+      ctx.fillStyle = "rgba(4, 20, 31, 0.68)";
       ctx.beginPath();
-      ctx.roundRect(22, 86, 360, 30, 8);
+      ctx.roundRect(18, 90, 372, 26, 8);
       ctx.fill();
 
       const text = level.puzzleSequence
@@ -1057,25 +1109,45 @@ export class Renderer {
         .join(" → ");
       const done = level.sequenceStep >= level.puzzleSequence.length;
       ctx.fillStyle = done ? "#2de2e6" : "#ffb347";
-      ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(done ? `SEQ COMPLETE: ${text}` : `SEQ: ${text}`, 34, 105);
+      ctx.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(done ? `SEQ COMPLETE: ${text}` : `SEQ: ${text}`, 30, 107);
     }
 
     // Central horizontal Metronome Rail with BPM nodes
     this._drawMetronomeRail(ctx, level, beatPhase, beatIndex, beatPulse);
 
-    // Top-right mute & controls hint
-    ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
+    // Top-right node info, platform status & controls hint
+    ctx.fillStyle = "rgba(4, 20, 31, 0.7)";
+    ctx.strokeStyle = "rgba(45, 226, 230, 0.25)";
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(this.width - 238, 20, 216, 40, 10);
+    ctx.roundRect(this.width - 284, 16, 266, 68, 12);
     ctx.fill();
-    ctx.fillStyle = "#c9eff7";
-    ctx.font = "500 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.stroke();
+
     ctx.textAlign = "right";
+    ctx.fillStyle = "#eaf8ff";
+    ctx.font = "600 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(
+      `Node ${level.activeNodeIndex + 1}/${level.bpmNodes.length}: ${activeNode.label} (${activeNode.bpm})`,
+      this.width - 32,
+      37
+    );
+
+    ctx.fillStyle = crackingCount > 0 ? "#ff5ca8" : "#9be8f7";
+    ctx.font = "500 12px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(
+      `Platforms: ${syncedCount}/${specialPlats.length} Synced${crackingCount > 0 ? `  •  ${crackingCount} Cracking` : ""}`,
+      this.width - 32,
+      56
+    );
+
+    ctx.fillStyle = "#a8dce8";
+    ctx.font = "500 11.5px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText(
       `P Pause  •  R Reset  •  M ${muted ? "Unmute" : "Mute"}`,
-      this.width - 36,
-      45
+      this.width - 32,
+      74
     );
     ctx.textAlign = "left";
     ctx.restore();
