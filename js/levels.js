@@ -13,33 +13,32 @@ import {
 
 const LEVEL_DATA = [
   {
-    name: "Sunlit Atoll",
-    bpm: 96,
-    spawn: { x: 96, y: 520 },
-    portal: { x: 1165, y: 245 },
+    name: "Tidal Prelude",
+    bpm: 72,
+    bpmNodes: [
+      { label: "Largo", bpm: 72, color: "#14b8a6" },
+      { label: "Drift", bpm: 80, color: "#2de2e6" },
+      { label: "Tide", bpm: 96, color: "#ffb347" },
+      { label: "Pulse", bpm: 112, color: "#ff7f6b" },
+      { label: "Surge", bpm: 128, color: "#ff5ca8" },
+    ],
+    spawn: { x: 96, y: 540 },
+    portal: { x: 1170, y: 245 },
     platforms: [
-      { x: 0, y: 620, w: 360, h: 100, label: "START ANCHOR", isAnchor: true, color: "#1d5d6b" },
-      { x: 430, y: 545, w: 190, h: 28, label: "Shelf I", color: "#f0856d", pulseGroup: 1, bpmSequence: [96, 112], beatsPerShift: 8, tolerance: 8 },
-      { x: 690, y: 465, w: 200, h: 28, label: "Spire II", color: "#ff9b7a", pulseGroup: 2, bpmSequence: [112, 128, 96], beatsPerShift: 8, tolerance: 8, unstable: true },
-      { x: 950, y: 390, w: 150, h: 28, label: "Ridge III", color: "#f0856d", pulseGroup: 1, bpmSequence: [96, 80], beatsPerShift: 6, tolerance: 8 },
-      { x: 1080, y: 300, w: 200, h: 32, label: "GOAL ANCHOR", isAnchor: true, color: "#1d5d6b" },
-      { x: 250, y: 430, w: 140, h: 26, label: "Side Reef", color: "#ff9b7a", pulseGroup: 2, bpmSequence: [80, 96], beatsPerShift: 6, tolerance: 8, unstable: true },
+      { x: 0, y: 620, w: 330, h: 100, label: "START ANCHOR", isAnchor: true, color: "#1d5d6b" },
+      { x: 390, y: 535, w: 185, h: 28, label: "Tide I", color: "#2de2e6", pulseGroup: 1, bpmSequence: [72], beatsPerShift: 8, tolerance: 8, unstable: false },
+      { x: 635, y: 455, w: 185, h: 28, label: "Tide II", color: "#ffb347", pulseGroup: 2, bpmSequence: [96], beatsPerShift: 8, tolerance: 8, unstable: false },
+      { x: 880, y: 375, w: 185, h: 28, label: "Tide III", color: "#ff9b7a", pulseGroup: 1, bpmSequence: [80, 96], beatsPerShift: 8, tolerance: 8, unstable: false },
+      { x: 1095, y: 300, w: 185, h: 32, label: "GOAL ANCHOR", isAnchor: true, color: "#1d5d6b" },
     ],
     pearls: [
-      { x: 320, y: 380 },
-      { x: 525, y: 495 },
-      { x: 790, y: 415 },
-      { x: 1025, y: 340 },
+      { x: 482, y: 485 },
+      { x: 727, y: 405 },
+      { x: 972, y: 325 },
     ],
-    pendulums: [
-      { pivotX: 650, pivotY: 140, length: 250, maxAngle: 0.55, phase: 0, bobRadius: 20 },
-    ],
-    barriers: [
-      { x: 905, y: 310, w: 22, h: 78, axis: "y", amplitude: 56, speed: 1, period: 3.2, phase: 0 },
-    ],
-    boulders: [
-      { x: 210, y: 576, w: 50, h: 44, color: "#2d4057", accent: "#2de2e6" },
-    ],
+    pendulums: [],
+    barriers: [],
+    boulders: [],
   },
   {
     name: "Tidebell Trench",
