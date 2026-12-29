@@ -419,9 +419,36 @@ class CoralMetronomeGame {
       }
     }
 
-    // Check portal completion using interaction distance check
+    // Ordered puzzle sequence progression (only advances on the next expected synced platform)
+    const seq = this.level.puzzleSequence || [];
+    if (this.player.grounded && this.level.sequenceStep < seq.length) {
+      const expectedLabel = seq[this.level.sequenceStep];
+      const feetY = this.player.y + this.player.h;
+      const expectedPlat = this.level.platforms.find(
+        (p) => p.label === expectedLabel && p.synced !== false && p.collapseState !== "collapsed"
+      );
+      if (expectedPlat) {
+        const overlapX =
+          this.player.x + this.player.w > expectedPlat.x + 2 &&
+          this.player.x < expectedPlat.x + expectedPlat.w - 2;
+        if (overlapX && Math.abs(feetY - expectedPlat.y) <= 2.5) {
+          this.level.sequenceStep += 1;
+          this.audio.playPearl(this.level.sequenceStep + 2);
+          this._spawnBurst(
+            expectedPlat.x + expectedPlat.w / 2,
+            expectedPlat.y,
+            "#2de2e6",
+            16
+          );
+        }
+      }
+    }
+
+    // Check portal completion (requires ordered sequence to be complete)
     const portal = this.level.portal;
+    const sequenceComplete = this.level.sequenceStep >= seq.length;
     if (
+      sequenceComplete &&
       isWithinInteractionDistance(
         this.player,
         portal.x,

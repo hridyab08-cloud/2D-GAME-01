@@ -102,6 +102,10 @@ export function loadLevel(index) {
       nearNodeIndex: activeNodeIndex,
       proximity: 1,
     },
+    puzzleSequence: raw.platforms
+      .filter((p) => !p.isAnchor && p.label !== "Side Reef")
+      .map((p) => p.label),
+    sequenceStep: 0,
     spawn: { ...raw.spawn },
     portal: createPortal(raw.portal),
     platforms: raw.platforms.map(createPlatform),

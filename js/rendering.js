@@ -980,6 +980,26 @@ export class Renderer {
       66
     );
 
+    // Ordered puzzle sequence progress bar below top-left status
+    if (level.puzzleSequence && level.puzzleSequence.length > 0) {
+      ctx.fillStyle = "rgba(4, 20, 31, 0.58)";
+      ctx.beginPath();
+      ctx.roundRect(22, 86, 360, 30, 8);
+      ctx.fill();
+
+      const text = level.puzzleSequence
+        .map((label, idx) => {
+          if (idx < level.sequenceStep) return `${label} ✓`;
+          if (idx === level.sequenceStep) return `[${label}]`;
+          return label;
+        })
+        .join(" → ");
+      const done = level.sequenceStep >= level.puzzleSequence.length;
+      ctx.fillStyle = done ? "#2de2e6" : "#ffb347";
+      ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(done ? `SEQ COMPLETE: ${text}` : `SEQ: ${text}`, 34, 105);
+    }
+
     // Central horizontal Metronome Rail with BPM nodes
     this._drawMetronomeRail(ctx, level, beatPhase, beatIndex, beatPulse);
 
