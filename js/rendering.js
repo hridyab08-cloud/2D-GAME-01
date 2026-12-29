@@ -777,6 +777,13 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
 
+      // Live BPM readout badge following the weight
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${level.bpm}`, 0, -20);
+
       ctx.restore();
     }
 

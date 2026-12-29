@@ -445,6 +445,10 @@ class CoralMetronomeGame {
     weight.position +=
       (weight.targetPosition - weight.position) * Math.min(1, dt * 14);
 
+    // Continuously calculate BPM from the weight's position between adjacent metronome nodes
+    const calculatedBpm = this._calculateBpmFromWeight(weight.position, nodes);
+    this.level.bpm = calculatedBpm;
+
     // Find nearest BPM node and compute proximity feedback (0..1)
     let nearestIdx = 0;
     let nearestDist = Infinity;
@@ -460,9 +464,23 @@ class CoralMetronomeGame {
     weight.nearNodeIndex = nearestIdx;
     weight.proximity = Math.max(0, 1 - nearestDist / 0.14);
 
-    if (nearestDist < 0.085 && nearestIdx !== this.level.activeNodeIndex) {
-      this._setActiveBpmNode(nearestIdx);
+    if (nearestIdx !== this.level.activeNodeIndex && nearestDist < 0.085) {
+      this.level.activeNodeIndex = nearestIdx;
+      this.beatPulse = Math.max(this.beatPulse, 0.75);
     }
+  }
+
+  _calculateBpmFromWeight(position, nodes) {
+    if (!nodes || nodes.length === 0) return this.level.bpm;
+    if (nodes.length === 1) return Math.round(nodes[0].bpm);
+
+    const clamped = Math.max(0, Math.min(1, position));
+    const scaled = clamped * (nodes.length - 1);
+    const leftIdx = Math.floor(scaled);
+    const rightIdx = Math.min(nodes.length - 1, leftIdx + 1);
+    const frac = scaled - leftIdx;
+
+    return Math.round(nodes[leftIdx].bpm + (nodes[rightIdx].bpm - nodes[leftIdx].bpm) * frac);
   }
 
   _setActiveBpmNode(index) {
