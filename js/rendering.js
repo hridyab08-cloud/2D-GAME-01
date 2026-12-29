@@ -518,37 +518,74 @@ export class Renderer {
     }
 
     const cx = player.x + player.w / 2;
-    const by = player.y + player.h;
+    const cy = player.y + player.h / 2;
+    const radius = player.w / 2;
     const scaleX = 1 / Math.sqrt(player.squash);
     const scaleY = player.squash;
+    const auraStrength = 0.8 + (onBeat ? 0.25 : 0) + player.glow * 0.4;
 
     ctx.save();
-    ctx.translate(cx, by);
-    ctx.scale(scaleX, scaleY);
 
-    if (onBeat || player.glow > 0.1) {
-      ctx.shadowColor = "#7cf6ff";
-      ctx.shadowBlur = 18;
+    // Soft bioluminescent wake trail
+    if (player.trail && player.trail.length > 0) {
+      for (const node of player.trail) {
+        const t = Math.max(0, node.life / 0.24);
+        ctx.fillStyle = `rgba(45, 226, 230, ${t * 0.22})`;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, radius * 0.65 * t, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // Body
-    ctx.fillStyle = "#eafcff";
+    ctx.translate(cx, cy);
+    ctx.scale(scaleX, scaleY);
+
+    // Outer bioluminescent aura
+    const auraRadius = radius * (2.25 + Math.sin(time * 5) * 0.12 + (onBeat ? 0.25 : 0));
+    const aura = ctx.createRadialGradient(0, 0, radius * 0.3, 0, 0, auraRadius);
+    aura.addColorStop(0, `rgba(45, 226, 230, ${0.42 * auraStrength})`);
+    aura.addColorStop(0.45, `rgba(20, 184, 166, ${0.2 * auraStrength})`);
+    aura.addColorStop(0.75, `rgba(155, 107, 255, ${0.1 * auraStrength})`);
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.roundRect(-player.w / 2, -player.h, player.w, player.h, 12);
+    ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Visor
-    const eyeOffset = player.facing * 5;
-    ctx.fillStyle = "#0a364d";
+    // Translucent outer halo ring
+    ctx.strokeStyle = onBeat
+      ? "rgba(255, 179, 71, 0.85)"
+      : "rgba(45, 226, 230, 0.65)";
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.roundRect(-10 + eyeOffset, -player.h + 10, 20, 11, 5);
+    ctx.arc(0, 0, radius + 4 + (onBeat ? 2 : 0), 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Circular core
+    ctx.shadowColor = onBeat ? "#ffb347" : "#2de2e6";
+    ctx.shadowBlur = 18;
+    const core = ctx.createRadialGradient(-4, -5, 2, 0, 0, radius);
+    core.addColorStop(0, "#ffffff");
+    core.addColorStop(0.55, "#aefbff");
+    core.addColorStop(1, "#14b8a6");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Eye glint
-    ctx.fillStyle = "#7cf6ff";
+    // Inner specular crescent / eye direction
+    ctx.shadowBlur = 0;
+    const lookX = player.facing * 4.5;
+    ctx.fillStyle = "rgba(8, 34, 52, 0.85)";
     ctx.beginPath();
-    ctx.arc(-4 + eyeOffset, -player.h + 15.5, 2.5, 0, Math.PI * 2);
-    ctx.arc(5 + eyeOffset, -player.h + 15.5, 2.5, 0, Math.PI * 2);
+    ctx.arc(lookX - 3.5, -1, 2.5, 0, Math.PI * 2);
+    ctx.arc(lookX + 3.5, -1, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(lookX - 4.2, -1.8, 1, 0, Math.PI * 2);
+    ctx.arc(lookX + 2.8, -1.8, 1, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

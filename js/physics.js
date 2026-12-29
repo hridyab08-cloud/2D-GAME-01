@@ -4,27 +4,46 @@
  */
 
 export const PHYSICS = {
-  gravity: 880,
-  moveAccel: 1800,
-  maxSpeedX: 290,
-  airDrag: 0.86,
-  groundDrag: 0.78,
-  jumpVelocity: -490,
+  gravity: 860,
+  moveAccel: 2150,
+  airAccel: 1750,
+  maxSpeedX: 310,
+  waterDragGround: 0.78,
+  waterDragAir: 0.89,
+  jumpVelocity: -505,
   onBeatJumpBoost: -65,
-  maxFallSpeed: 620,
+  jumpCutMultiplier: 0.55,
+  coyoteTime: 0.1,
+  jumpBufferTime: 0.11,
+  maxFallSpeed: 540,
 };
 
-export function stepPlayer(player, moveX, jumpPressed, onBeat, dt, platforms, world) {
+export function stepPlayer(player, moveX, jumpPressed, jumpHeld, onBeat, dt, platforms, world) {
   if (player.invulnTimer > 0) {
     player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   }
 
-  // Horizontal acceleration and drag
+  // Coyote time & jump buffering for responsive platforming
+  if (player.grounded) {
+    player.coyoteTimer = PHYSICS.coyoteTime;
+  } else {
+    player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+  }
+
+  if (jumpPressed) {
+    player.jumpBufferTimer = PHYSICS.jumpBufferTime;
+  } else {
+    player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+  }
+
+  // Horizontal acceleration with water resistance
   if (moveX !== 0) {
-    player.vx += moveX * PHYSICS.moveAccel * dt;
+    const accel = player.grounded ? PHYSICS.moveAccel : PHYSICS.airAccel;
+    player.vx += moveX * accel * dt;
     player.facing = moveX;
   } else {
-    player.vx *= Math.pow(player.grounded ? PHYSICS.groundDrag : PHYSICS.airDrag, dt * 60);
+    const drag = player.grounded ? PHYSICS.waterDragGround : PHYSICS.waterDragAir;
+    player.vx *= Math.pow(drag, dt * 60);
   }
 
   if (Math.abs(player.vx) > PHYSICS.maxSpeedX) {
@@ -34,11 +53,13 @@ export function stepPlayer(player, moveX, jumpPressed, onBeat, dt, platforms, wo
     player.vx = 0;
   }
 
-  // Jump impulse (slightly stronger on the metronome beat)
+  // Execute jump when buffered and within coyote time
   let didJump = false;
-  if (jumpPressed && player.grounded) {
+  if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
     player.vy = PHYSICS.jumpVelocity + (onBeat ? PHYSICS.onBeatJumpBoost : 0);
     player.grounded = false;
+    player.coyoteTimer = 0;
+    player.jumpBufferTimer = 0;
     player.squash = 1.24;
     if (onBeat) {
       player.glow = 1;
@@ -46,7 +67,12 @@ export function stepPlayer(player, moveX, jumpPressed, onBeat, dt, platforms, wo
     didJump = true;
   }
 
-  // Gravity
+  // Variable jump height (soft cut when releasing jump early)
+  if (!jumpHeld && player.vy < -180) {
+    player.vy *= Math.pow(PHYSICS.jumpCutMultiplier, dt * 12);
+  }
+
+  // Gravity (clamped for buoyant underwater feel)
   player.vy = Math.min(player.vy + PHYSICS.gravity * dt, PHYSICS.maxFallSpeed);
 
   // Move X and resolve

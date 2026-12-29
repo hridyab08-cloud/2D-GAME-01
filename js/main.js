@@ -281,6 +281,10 @@ class CoralMetronomeGame {
 
     const moveX = this.input.getMoveX();
     const jumpPressed = this.input.getJumpPressed();
+    const jumpHeld =
+      this.input.isDown("Space") ||
+      this.input.isDown("ArrowUp") ||
+      this.input.isDown("KeyW");
     if (jumpPressed || moveX !== 0) {
       this.audio.unlock();
     }
@@ -289,11 +293,30 @@ class CoralMetronomeGame {
       this.player,
       moveX,
       jumpPressed,
+      jumpHeld,
       onBeat,
       dt,
       this.level.platforms,
       this.world
     );
+
+    // Update subtle trailing bioluminescent wake
+    if (Math.hypot(this.player.vx, this.player.vy) > 40) {
+      this.player.trail.push({
+        x: this.player.x + this.player.w / 2,
+        y: this.player.y + this.player.h / 2,
+        life: 0.24,
+      });
+      if (this.player.trail.length > 10) {
+        this.player.trail.shift();
+      }
+    }
+    for (let i = this.player.trail.length - 1; i >= 0; i--) {
+      this.player.trail[i].life -= dt;
+      if (this.player.trail[i].life <= 0) {
+        this.player.trail.splice(i, 1);
+      }
+    }
     if (didJump) {
       this.audio.playJump(onBeat);
       this._spawnBurst(

@@ -7,8 +7,8 @@ export function createPlayer(spawn) {
   return {
     x: spawn.x,
     y: spawn.y,
-    w: 32,
-    h: 42,
+    w: 36,
+    h: 36,
     vx: 0,
     vy: 0,
     grounded: false,
@@ -16,6 +16,9 @@ export function createPlayer(spawn) {
     invulnTimer: 0,
     squash: 1,
     glow: 0,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    trail: [],
   };
 }
 
