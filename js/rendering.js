@@ -429,14 +429,25 @@ export class Renderer {
   }
 
   _drawPlatform(ctx, plat, beatIndex, beatPulse) {
+    if (plat.collapseState === "collapsed") {
+      return;
+    }
+
     const isSpecial = plat.targetBpm != null;
     const isSynced = plat.synced !== false;
+    const isCracking = plat.collapseState === "cracking";
+    const crackRatio = isCracking
+      ? Math.min(1, plat.collapseTimer / plat.collapseDuration)
+      : 0;
+    const shakeX = isCracking ? (Math.random() - 0.5) * (2 + crackRatio * 5) : 0;
+    const shakeY = isCracking ? (Math.random() - 0.5) * (1.5 + crackRatio * 2.5) : 0;
     const isActiveGroup =
       plat.pulseGroup > 0 &&
       ((beatIndex % 2 === 0 && plat.pulseGroup === 1) ||
         (beatIndex % 2 === 1 && plat.pulseGroup === 2));
 
     ctx.save();
+    ctx.translate(shakeX, shakeY);
 
     if (isSpecial && !isSynced) {
       // Unsynchronised ghost state
@@ -469,6 +480,35 @@ export class Renderer {
         ctx.strokeStyle = "#14b8a6";
         ctx.lineWidth = 2;
         ctx.stroke();
+      }
+
+      // Progressive fracture cracks & warning pulse while collapsing
+      if (isCracking) {
+        ctx.strokeStyle = `rgba(255, 92, 168, ${0.45 + crackRatio * 0.5})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(18, 8, 22, 0.78)";
+        ctx.lineWidth = 2;
+        const midX = plat.x + plat.w * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(midX - 24, plat.y);
+        ctx.lineTo(midX - 10, plat.y + plat.h * 0.55);
+        ctx.lineTo(midX - 20, plat.y + plat.h);
+        if (crackRatio > 0.35) {
+          ctx.moveTo(midX + 18, plat.y);
+          ctx.lineTo(midX + 6, plat.y + plat.h * 0.45);
+          ctx.lineTo(midX + 26, plat.y + plat.h);
+        }
+        ctx.stroke();
+
+        // Shrinking 2.0s warning bar
+        ctx.fillStyle = "#ff5ca8";
+        ctx.beginPath();
+        ctx.roundRect(plat.x + 8, plat.y + 2, (plat.w - 16) * (1 - crackRatio), 3, 2);
+        ctx.fill();
       }
 
       // Top highlight ridge

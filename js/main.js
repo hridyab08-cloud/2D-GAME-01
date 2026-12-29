@@ -309,7 +309,9 @@ class CoralMetronomeGame {
       this.audio.unlock();
     }
 
-    const solidPlatforms = this.level.platforms.filter((plat) => plat.synced !== false);
+    const solidPlatforms = this.level.platforms.filter(
+      (plat) => plat.synced !== false && plat.collapseState !== "collapsed"
+    );
     const didJump = stepPlayer(
       this.player,
       moveX,
@@ -320,6 +322,29 @@ class CoralMetronomeGame {
       solidPlatforms,
       this.world
     );
+
+    // Update unstable collapsing tiles (2.0s after stepped on)
+    for (const plat of this.level.platforms) {
+      if (!plat.unstable || plat.collapseState === "collapsed") continue;
+
+      if (plat.collapseState === "solid" && this.player.grounded && plat.synced !== false) {
+        const feetY = this.player.y + this.player.h;
+        const overlapX =
+          this.player.x + this.player.w > plat.x + 2 &&
+          this.player.x < plat.x + plat.w - 2;
+        if (overlapX && Math.abs(feetY - plat.y) <= 2.5) {
+          plat.collapseState = "cracking";
+          plat.collapseTimer = 0;
+        }
+      } else if (plat.collapseState === "cracking") {
+        plat.collapseTimer += dt;
+        if (plat.collapseTimer >= plat.collapseDuration) {
+          plat.collapseState = "collapsed";
+          this._spawnBurst(plat.x + plat.w / 2, plat.y + plat.h / 2, "#ff5ca8", 18);
+          this.audio.playHit();
+        }
+      }
+    }
 
     // Update subtle trailing bioluminescent wake
     if (Math.hypot(this.player.vx, this.player.vy) > 40) {

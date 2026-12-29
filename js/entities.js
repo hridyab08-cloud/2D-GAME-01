@@ -45,6 +45,10 @@ export function createPlatform(data) {
     shiftFlash: 0,
     tolerance: data.tolerance ?? 6,
     synced: true,
+    unstable: data.unstable ?? false,
+    collapseDuration: 2.0,
+    collapseState: "solid",
+    collapseTimer: 0,
   };
 }
 
