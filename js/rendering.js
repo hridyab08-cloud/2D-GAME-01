@@ -465,15 +465,35 @@ export class Renderer {
         ctx.strokeStyle = "#7cf6ff";
         ctx.lineWidth = 2;
         ctx.stroke();
+      } else if (plat.isAnchor) {
+        ctx.strokeStyle = "#14b8a6";
+        ctx.lineWidth = 2;
+        ctx.stroke();
       }
 
       // Top highlight ridge
       ctx.fillStyle = isActiveGroup
         ? `rgba(255, 232, 198, ${0.55 + beatPulse * 0.35})`
-        : "rgba(255, 224, 210, 0.25)";
+        : plat.isAnchor
+          ? "rgba(45, 226, 230, 0.32)"
+          : "rgba(255, 224, 210, 0.25)";
       ctx.beginPath();
       ctx.roundRect(plat.x + 6, plat.y + 3, plat.w - 12, 6, 4);
       ctx.fill();
+    }
+
+    // Platform label above special platforms or inside safe anchors
+    if (plat.label) {
+      ctx.textAlign = "center";
+      ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+      if (plat.isAnchor) {
+        ctx.fillStyle = "rgba(182, 240, 255, 0.85)";
+        ctx.fillText(plat.label, plat.x + plat.w / 2, plat.y + 21);
+      } else {
+        ctx.fillStyle = isSynced ? "rgba(234, 248, 255, 0.85)" : "rgba(155, 232, 247, 0.55)";
+        ctx.fillText(plat.label, plat.x + plat.w / 2, plat.y - 7);
+      }
+      ctx.textAlign = "left";
     }
 
     // Target BPM badge & next shift indicator for special platforms

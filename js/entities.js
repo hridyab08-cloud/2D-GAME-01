@@ -34,6 +34,8 @@ export function createPlatform(data) {
     y: data.y,
     w: data.w,
     h: data.h,
+    label: data.label || "",
+    isAnchor: data.isAnchor ?? !bpmSequence,
     color: data.color || "#e06d5b",
     pulseGroup: data.pulseGroup ?? 0,
     targetBpm: bpmSequence ? bpmSequence[0] : null,
