@@ -232,12 +232,6 @@ export function getLevelCount() {
 
 export function loadLevel(index) {
   const safeIndex = Math.max(0, Math.min(index, LEVEL_DATA.length - 1));
-  const raw = LEVEL_DATA[safeIndexexport function getLevelCount() {
-  return LEVEL_DATA.length;
-}
-
-export function loadLevel(index) {
-  const safeIndex = Math.max(0, Math.min(index, LEVEL_DATA.length - 1));
   const raw = LEVEL_DATA[safeIndex];
   const bpmNodes = (raw.bpmNodes || DEFAULT_BPM_NODES).map((node) => ({ ...node }));
   const activeNodeIndex = Math.max(
