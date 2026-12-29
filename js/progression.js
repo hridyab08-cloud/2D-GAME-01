@@ -21,7 +21,7 @@ export const GAME_STATES = {
 };
 
 export const MENU_ITEMS = {
-  TITLE: ["Play", "Level Select", "Instructions", "Settings"],
+  TITLE: ["Play", "Level Select", "How to Play", "Settings"],
   PAUSED: ["Resume", "Restart Level", "Settings", "Title"],
   WINNING: ["Play Again", "Level Select", "Title"],
   LOSING: ["Retry Level", "Level Select", "Title"],

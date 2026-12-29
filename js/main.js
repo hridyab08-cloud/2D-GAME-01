@@ -86,6 +86,37 @@ class CoralMetronomeGame {
     return beatPhase < 0.2 || beatPhase > 0.85;
   }
 
+  _activateTitleMenu(index) {
+    this.audio.unlock();
+    const choice = MENU_ITEMS.TITLE[index];
+    if (choice === "Play") this.progression.startNewGame(0);
+    else if (choice === "Level Select") this.progression.setState(GAME_STATES.LEVEL_SELECT);
+    else if (choice === "How to Play") this.progression.setState(GAME_STATES.INSTRUCTIONS);
+    else if (choice === "Settings") this.progression.setState(GAME_STATES.SETTINGS);
+  }
+
+  _activatePauseMenu(index) {
+    const choice = MENU_ITEMS.PAUSED[index];
+    if (choice === "Resume") this.progression.setState(GAME_STATES.PLAYING);
+    else if (choice === "Restart Level") this.progression.restartLevel();
+    else if (choice === "Settings") this.progression.setState(GAME_STATES.SETTINGS);
+    else if (choice === "Title") this.progression.setState(GAME_STATES.TITLE);
+  }
+
+  _hitTestMenuCard(itemCount) {
+    const h = 190 + itemCount * 48;
+    const y = (LOGICAL_HEIGHT - h) / 2;
+    const px = this.input.pointerX;
+    const py = this.input.pointerY;
+    for (let i = 0; i < itemCount; i++) {
+      const iy = y + 132 + i * 48;
+      if (Math.abs(px - LOGICAL_WIDTH / 2) <= 170 && Math.abs(py - iy) <= 19) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
   _menuNav(maxCount) {
     if (this.input.wasPressed("ArrowUp") || this.input.wasPressed("KeyW")) {
       this.progression.menuIndex = (this.progression.menuIndex - 1 + maxCount) % maxCount;
@@ -158,13 +189,19 @@ class CoralMetronomeGame {
 
         case GAME_STATES.TITLE:
           this._menuNav(MENU_ITEMS.TITLE.length);
-          if (this.input.getConfirmPressed()) {
-            this.audio.unlock();
-            const choice = MENU_ITEMS.TITLE[this.progression.menuIndex];
-            if (choice === "Play") this.progression.startNewGame(0);
-            else if (choice === "Level Select") this.progression.setState(GAME_STATES.LEVEL_SELECT);
-            else if (choice === "Instructions") this.progression.setState(GAME_STATES.INSTRUCTIONS);
-            else if (choice === "Settings") this.progression.setState(GAME_STATES.SETTINGS);
+          if (this.input.pointerJustPressed) {
+            const cx = LOGICAL_WIDTH / 2;
+            const px = this.input.pointerX;
+            const py = this.input.pointerY;
+            MENU_ITEMS.TITLE.forEach((_, idx) => {
+              const y = 330 + idx * 58;
+              if (Math.abs(px - cx) <= 135 && Math.abs(py - y) <= 22) {
+                this.progression.menuIndex = idx;
+                this._activateTitleMenu(idx);
+              }
+            });
+          } else if (this.input.getConfirmPressed()) {
+            this._activateTitleMenu(this.progression.menuIndex);
           }
           break;
 
@@ -217,12 +254,14 @@ class CoralMetronomeGame {
           this._menuNav(MENU_ITEMS.PAUSED.length);
           if (this.input.wasPressed("KeyP") || this.input.wasPressed("Escape")) {
             this.progression.setState(GAME_STATES.PLAYING);
+          } else if (this.input.pointerJustPressed) {
+            const idx = this._hitTestMenuCard(MENU_ITEMS.PAUSED.length);
+            if (idx >= 0) {
+              this.progression.menuIndex = idx;
+              this._activatePauseMenu(idx);
+            }
           } else if (this.input.getConfirmPressed()) {
-            const choice = MENU_ITEMS.PAUSED[this.progression.menuIndex];
-            if (choice === "Resume") this.progression.setState(GAME_STATES.PLAYING);
-            else if (choice === "Restart Level") this.progression.restartLevel();
-            else if (choice === "Settings") this.progression.setState(GAME_STATES.SETTINGS);
-            else if (choice === "Title") this.progression.setState(GAME_STATES.TITLE);
+            this._activatePauseMenu(this.progression.menuIndex);
           }
           break;
 
