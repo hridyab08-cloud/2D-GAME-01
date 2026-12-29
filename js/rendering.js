@@ -2,7 +2,7 @@
  * rendering.js
  * Canvas 2D renderer for Coral Metronome (1280x720 logical resolution).
  */
-import { GAME_STATES } from "./progression.js";
+import { GAME_STATES, MENU_ITEMS } from "./progression.js";
 
 const PALETTE = {
   cyan: "#2de2e6",
@@ -115,28 +115,66 @@ export class Renderer {
     // 14. Subtle abyssal vignette
     this._drawVignette(ctx);
 
-    // 15. HUD (only when actively playing or paused)
-    if (progression.state !== GAME_STATES.MENU) {
+    // 15. HUD (only when playing or paused)
+    if (
+      progression.state === GAME_STATES.PLAYING ||
+      progression.state === GAME_STATES.PAUSED
+    ) {
       this._drawHUD(ctx, level, progression, beatPhase, beatIndex, beatPulse, muted);
     }
 
-    // 16. Overlays
-    if (progression.state === GAME_STATES.MENU) {
-      this._drawMenuOverlay(ctx, beatPulse, time);
-    } else if (progression.state === GAME_STATES.PAUSED) {
-      this._drawCenterCard(ctx, "PAUSED", "Press P or ESC to resume  •  R to restart");
-    } else if (progression.state === GAME_STATES.LEVEL_COMPLETE) {
-      this._drawCenterCard(
-        ctx,
-        `${level.name.toUpperCase()} CLEAR`,
-        `Score: ${progression.score}  •  Press ENTER for next reef`
-      );
-    } else if (progression.state === GAME_STATES.GAME_COMPLETE) {
-      this._drawCenterCard(
-        ctx,
-        "REEF HARMONIZED",
-        `Final Score: ${progression.score}  •  Best: ${progression.bestScore}  •  Press ENTER to replay`
-      );
+    // 16. State Overlays
+    switch (progression.state) {
+      case GAME_STATES.BOOT:
+        this._drawBootOverlay(ctx, progression.stateTimer);
+        break;
+      case GAME_STATES.TITLE:
+        this._drawTitleOverlay(ctx, progression, beatPulse, time);
+        break;
+      case GAME_STATES.LEVEL_SELECT:
+        this._drawLevelSelectOverlay(ctx, progression, snapshot.levels || []);
+        break;
+      case GAME_STATES.SETTINGS:
+        this._drawSettingsOverlay(ctx, progression);
+        break;
+      case GAME_STATES.INSTRUCTIONS:
+        this._drawInstructionsOverlay(ctx);
+        break;
+      case GAME_STATES.PAUSED:
+        this._drawMenuCard(
+          ctx,
+          "PAUSED",
+          "Gameplay is frozen",
+          MENU_ITEMS.PAUSED,
+          progression.menuIndex,
+          "↑/↓ Select  •  ENTER Confirm  •  ESC Resume"
+        );
+        break;
+      case GAME_STATES.LEVEL_TRANSITION:
+        this._drawTransitionOverlay(ctx, progression, snapshot.levels || []);
+        break;
+      case GAME_STATES.WINNING:
+        this._drawMenuCard(
+          ctx,
+          "REEF HARMONIZED!",
+          `Final Score: ${progression.score}   •   Best: ${progression.bestScore}`,
+          MENU_ITEMS.WINNING,
+          progression.menuIndex,
+          "↑/↓ Select  •  ENTER Confirm"
+        );
+        break;
+      case GAME_STATES.LOSING:
+        this._drawMenuCard(
+          ctx,
+          "OUT OF SYNC",
+          `Score: ${progression.score}   •   Best: ${progression.bestScore}`,
+          MENU_ITEMS.LOSING,
+          progression.menuIndex,
+          "↑/↓ Select  •  ENTER Confirm"
+        );
+        break;
+      default:
+        break;
     }
 
     ctx.restore();
@@ -531,7 +569,7 @@ export class Renderer {
     ctx.fillStyle = "#9be8f7";
     ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText(
-      `Score ${progression.score}   •   Pearls ${progression.pearlsCollected}/${progression.pearlsTotal}   •   ${level.bpm} BPM`,
+      `Score ${progression.score}   •   Pearls ${progression.pearlsCollected}/${progression.pearlsTotal}   •   Lives ${"♥".repeat(progression.lives)}   •   ${level.bpm} BPM`,
       38,
       66
     );
@@ -569,64 +607,287 @@ export class Renderer {
     ctx.restore();
   }
 
-  _drawMenuOverlay(ctx, beatPulse, time) {
+  _drawBootOverlay(ctx, stateTimer) {
     ctx.save();
-    ctx.fillStyle = "rgba(4, 18, 28, 0.45)";
+    ctx.fillStyle = "rgba(4, 10, 22, 0.92)";
     ctx.fillRect(0, 0, this.width, this.height);
 
-    ctx.textAlign = "center";
     const cx = this.width / 2;
-    const cy = this.height / 2 - 20;
+    const cy = this.height / 2;
+    const progress = Math.min(1, stateTimer / 1.1);
 
-    // Pulsing metronome halo behind title
-    ctx.strokeStyle = `rgba(124, 246, 255, ${0.25 + beatPulse * 0.35})`;
-    ctx.lineWidth = 3;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#2de2e6";
+    ctx.font = "700 42px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("CORAL METRONOME", cx, cy - 24);
+
+    ctx.fillStyle = "#c9eff7";
+    ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Tuning abyssal acoustics...", cx, cy + 16);
+
+    const bw = 280;
+    const bh = 8;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
     ctx.beginPath();
-    ctx.arc(cx, cy - 10, 130 + beatPulse * 20, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.roundRect(cx - bw / 2, cy + 40, bw, bh, 4);
+    ctx.fill();
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 62px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("CORAL METRONOME", cx, cy);
-
-    ctx.fillStyle = "#9be8f7";
-    ctx.font = "500 20px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("Move with WASD / Arrows  •  Jump on the beat with SPACE", cx, cy + 46);
-
-    const pulseAlpha = 0.65 + Math.sin(time * 4) * 0.3;
-    ctx.fillStyle = `rgba(255, 166, 134, ${pulseAlpha})`;
-    ctx.font = "600 22px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("Press ENTER or SPACE to dive in", cx, cy + 104);
+    ctx.fillStyle = "#ff7f6b";
+    ctx.beginPath();
+    ctx.roundRect(cx - bw / 2, cy + 40, bw * progress, bh, 4);
+    ctx.fill();
 
     ctx.restore();
   }
 
-  _drawCenterCard(ctx, title, subtitle) {
+  _drawTitleOverlay(ctx, progression, beatPulse, time) {
     ctx.save();
-    ctx.fillStyle = "rgba(4, 18, 28, 0.58)";
+    ctx.fillStyle = "rgba(4, 14, 26, 0.48)";
     ctx.fillRect(0, 0, this.width, this.height);
 
-    const w = 540;
-    const h = 150;
+    const cx = this.width / 2;
+    const titleY = 205;
+
+    ctx.strokeStyle = `rgba(45, 226, 230, ${0.22 + beatPulse * 0.3})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, titleY - 12, 118 + beatPulse * 16, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 62px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("CORAL METRONOME", cx, titleY);
+
+    ctx.fillStyle = "#9be8f7";
+    ctx.font = "500 18px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`Best Score: ${progression.bestScore}`, cx, titleY + 38);
+
+    const items = MENU_ITEMS.TITLE;
+    const startY = 330;
+    items.forEach((label, idx) => {
+      const selected = idx === progression.menuIndex;
+      const y = startY + idx * 58;
+      const w = 270;
+      const h = 44;
+
+      ctx.fillStyle = selected
+        ? "rgba(45, 226, 230, 0.24)"
+        : "rgba(9, 28, 46, 0.72)";
+      ctx.strokeStyle = selected
+        ? "#2de2e6"
+        : "rgba(155, 220, 240, 0.25)";
+      ctx.lineWidth = selected ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - w / 2, y - h / 2, w, h, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = selected ? "#ffffff" : "#cbe9f2";
+      ctx.font = `${selected ? "700" : "500"} 20px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillText(selected ? `▸  ${label}  ◂` : label, cx, y + 7);
+    });
+
+    const hintAlpha = 0.65 + Math.sin(time * 3.5) * 0.25;
+    ctx.fillStyle = `rgba(255, 179, 71, ${hintAlpha})`;
+    ctx.font = "500 15px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("↑/↓ Navigate   •   ENTER / SPACE Select", cx, 610);
+    ctx.restore();
+  }
+
+  _drawLevelSelectOverlay(ctx, progression, levels) {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 14, 26, 0.68)";
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    const cx = this.width / 2;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 40px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("SELECT A REEF", cx, 170);
+
+    const cardW = 300;
+    const cardH = 150;
+    const gap = 36;
+    const totalW = levels.length * cardW + (levels.length - 1) * gap;
+    const startX = cx - totalW / 2;
+    const y = 260;
+
+    levels.forEach((lvl, idx) => {
+      const selected = idx === progression.selectedLevel;
+      const x = startX + idx * (cardW + gap);
+
+      ctx.fillStyle = selected
+        ? "rgba(20, 62, 86, 0.92)"
+        : "rgba(9, 26, 44, 0.82)";
+      ctx.strokeStyle = selected ? "#ff7f6b" : "rgba(45, 226, 230, 0.28)";
+      ctx.lineWidth = selected ? 3 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, cardW, cardH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = selected ? "#ffb347" : "#2de2e6";
+      ctx.font = "700 15px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`REEF ${idx + 1}`, x + cardW / 2, y + 40);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 24px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(lvl.name, x + cardW / 2, y + 78);
+
+      ctx.fillStyle = "#9be8f7";
+      ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`${lvl.bpm} BPM`, x + cardW / 2, y + 112);
+    });
+
+    ctx.fillStyle = "#cbe9f2";
+    ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("←/→ Choose   •   ENTER Play   •   ESC Back", cx, 500);
+    ctx.restore();
+  }
+
+  _drawSettingsOverlay(ctx, progression) {
+    const rows = [
+      { label: "Audio Mute", value: progression.settings.muted ? "ON" : "OFF" },
+      { label: "Metronome Click", value: progression.settings.metronomeClick ? "ON" : "OFF" },
+      { label: "Visual Beat Pulse", value: progression.settings.visualPulse ? "ON" : "OFF" },
+      { label: "Back", value: "" },
+    ];
+
+    this._drawMenuCard(
+      ctx,
+      "SETTINGS",
+      "Toggle options with ENTER or ←/→",
+      rows.map((r) => (r.value ? `${r.label}:  ${r.value}` : r.label)),
+      progression.menuIndex,
+      "↑/↓ Select  •  ENTER Toggle  •  ESC Back"
+    );
+  }
+
+  _drawInstructionsOverlay(ctx) {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 14, 26, 0.7)";
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    const w = 640;
+    const h = 360;
     const x = (this.width - w) / 2;
     const y = (this.height - h) / 2;
 
-    ctx.fillStyle = "rgba(9, 39, 58, 0.92)";
-    ctx.strokeStyle = "rgba(124, 246, 255, 0.45)";
+    ctx.fillStyle = "rgba(8, 28, 46, 0.94)";
+    ctx.strokeStyle = "rgba(45, 226, 230, 0.45)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 16);
+    ctx.roundRect(x, y, w, h, 18);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 34px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(title, this.width / 2, y + 66);
+    ctx.fillText("HOW TO PLAY", this.width / 2, y + 58);
+
+    ctx.textAlign = "left";
+    const lines = [
+      "WASD / Arrow Keys  —  Swim & move across coral platforms",
+      "SPACE / W / ↑  —  Jump (extra boost when jumping on the beat!)",
+      "P / ESC  —  Pause & freeze gameplay",
+      "R  —  Restart current reef",
+      "M  —  Toggle audio mute",
+      "",
+      "Collect glowing pearls, dodge metronome pendulums,",
+      "and reach the coral portal before running out of lives.",
+    ];
+    ctx.font = "500 18px 'Segoe UI', system-ui, sans-serif";
+    lines.forEach((line, idx) => {
+      ctx.fillStyle = idx >= 6 ? "#ffb347" : "#d9f4fb";
+      ctx.fillText(line, x + 52, y + 112 + idx * 29);
+    });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#2de2e6";
+    ctx.font = "600 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Press ENTER or ESC to return", this.width / 2, y + h - 28);
+    ctx.restore();
+  }
+
+  _drawTransitionOverlay(ctx, progression, levels) {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 12, 24, 0.82)";
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    const lvl = levels[progression.transitionTargetLevel] || { name: "Coral Reef", bpm: 96 };
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#2de2e6";
+    ctx.font = "700 18px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`ENTERING REEF ${progression.transitionTargetLevel + 1}`, cx, cy - 36);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 50px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(lvl.name.toUpperCase(), cx, cy + 16);
+
+    ctx.fillStyle = "#ff7f6b";
+    ctx.font = "600 20px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`${lvl.bpm} BPM`, cx, cy + 56);
+    ctx.restore();
+  }
+
+  _drawMenuCard(ctx, title, subtitle, items, activeIndex, footer) {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 14, 26, 0.68)";
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    const w = 540;
+    const h = 190 + items.length * 48;
+    const x = (this.width - w) / 2;
+    const y = (this.height - h) / 2;
+
+    ctx.fillStyle = "rgba(8, 28, 46, 0.94)";
+    ctx.strokeStyle = "rgba(45, 226, 230, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 34px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(title, this.width / 2, y + 58);
 
     ctx.fillStyle = "#9be8f7";
-    ctx.font = "500 18px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(subtitle, this.width / 2, y + 108);
+    ctx.font = "500 16px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(subtitle, this.width / 2, y + 90);
+
+    items.forEach((label, idx) => {
+      const selected = idx === activeIndex;
+      const iy = y + 132 + idx * 48;
+      const iw = 340;
+      const ih = 38;
+
+      ctx.fillStyle = selected
+        ? "rgba(45, 226, 230, 0.22)"
+        : "rgba(255, 255, 255, 0.04)";
+      ctx.strokeStyle = selected
+        ? "#2de2e6"
+        : "rgba(255, 255, 255, 0.12)";
+      ctx.lineWidth = selected ? 2 : 1;
+      ctx.beginPath();
+      ctx.roundRect(this.width / 2 - iw / 2, iy - ih / 2, iw, ih, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = selected ? "#ffffff" : "#cbe9f2";
+      ctx.font = `${selected ? "700" : "500"} 18px 'Segoe UI', system-ui, sans-serif`;
+      ctx.fillText(label, this.width / 2, iy + 6);
+    });
+
+    ctx.fillStyle = "#8bc8da";
+    ctx.font = "500 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(footer, this.width / 2, y + h - 22);
     ctx.restore();
   }
 }

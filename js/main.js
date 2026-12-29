@@ -1,13 +1,14 @@
 /**
  * main.js
  * Entry point and stable fixed-timestep game loop for Coral Metronome.
+ * Strictly gates gameplay simulation updates to GAME_STATES.PLAYING.
  */
 import { AudioEngine } from "./audio.js";
 import { createAmbientMote, createBubble, createParticle, createPlayer } from "./entities.js";
 import { InputManager } from "./input.js";
-import { loadLevel } from "./levels.js";
+import { getLevelCount, loadLevel } from "./levels.js";
 import { circleRectOverlap, stepPlayer, updatePendulum } from "./physics.js";
-import { GAME_STATES, ProgressionManager } from "./progression.js";
+import { GAME_STATES, MENU_ITEMS, ProgressionManager } from "./progression.js";
 import { Renderer } from "./rendering.js";
 
 const LOGICAL_WIDTH = 1280;
@@ -24,6 +25,12 @@ class CoralMetronomeGame {
     this.input = new InputManager();
     this.audio = new AudioEngine();
     this.progression = new ProgressionManager();
+    this.audio.muted = this.progression.settings.muted;
+
+    this.levelSummaries = Array.from({ length: getLevelCount() }, (_, i) => {
+      const l = loadLevel(i);
+      return { name: l.name, bpm: l.bpm };
+    });
 
     this.level = loadLevel(0);
     this.player = createPlayer(this.level.spawn);
@@ -72,6 +79,14 @@ class CoralMetronomeGame {
     return beatPhase < 0.2 || beatPhase > 0.85;
   }
 
+  _menuNav(maxCount) {
+    if (this.input.wasPressed("ArrowUp") || this.input.wasPressed("KeyW")) {
+      this.progression.menuIndex = (this.progression.menuIndex - 1 + maxCount) % maxCount;
+    } else if (this.input.wasPressed("ArrowDown") || this.input.wasPressed("KeyS")) {
+      this.progression.menuIndex = (this.progression.menuIndex + 1) % maxCount;
+    }
+  }
+
   _frame(timestamp) {
     const rawDt = (timestamp - this.lastTimestamp) / 1000;
     this.lastTimestamp = timestamp;
@@ -85,9 +100,11 @@ class CoralMetronomeGame {
 
     const beatPhase = this.beatTime - Math.floor(this.beatTime);
     const beatIndex = Math.floor(this.beatTime);
+    const visualPulse = this.progression.settings.visualPulse ? this.beatPulse : 0;
 
     this.renderer.render({
       level: this.level,
+      levels: this.levelSummaries,
       player: this.player,
       bubbles: this.bubbles,
       motes: this.motes,
@@ -95,7 +112,7 @@ class CoralMetronomeGame {
       progression: this.progression,
       beatPhase,
       beatIndex,
-      beatPulse: this.beatPulse,
+      beatPulse: visualPulse,
       muted: this.audio.muted,
       onBeat: this._isOnBeat(beatPhase),
       time: this.totalTime,
@@ -106,72 +123,157 @@ class CoralMetronomeGame {
 
   _update(dt) {
     this.totalTime += dt;
+    this.progression.tickStateTimer(dt);
 
-    // Global mute toggle
+    // Global mute hotkey
     if (this.input.wasPressed("KeyM")) {
       this.audio.unlock();
-      this.audio.toggleMute();
+      this.progression.settings.muted = this.audio.toggleMute();
+      this.progression.saveSettings();
     }
 
-    // State-specific input transitions
     const state = this.progression.state;
 
-    if (state === GAME_STATES.MENU) {
-      this._updateAtmosphere(dt);
-      this._updateBeatClock(dt, false);
-      if (this.input.getConfirmPressed()) {
-        this.audio.unlock();
-        this.progression.startNewGame();
-        this._startLevel(0);
+    // Non-gameplay states: never step physics, player, pendulums, or gameplay timers.
+    if (state !== GAME_STATES.PLAYING) {
+      // Keep ambient deep-sea visuals drifting softly behind menus (freeze during pause).
+      if (state !== GAME_STATES.PAUSED) {
+        this._updateAtmosphere(dt);
+        this._updateBeatPulseOnly(dt);
       }
+
+      switch (state) {
+        case GAME_STATES.BOOT:
+          if (this.progression.stateTimer >= 1.15 || this.input.getConfirmPressed()) {
+            this.progression.setState(GAME_STATES.TITLE);
+          }
+          break;
+
+        case GAME_STATES.TITLE:
+          this._menuNav(MENU_ITEMS.TITLE.length);
+          if (this.input.getConfirmPressed()) {
+            this.audio.unlock();
+            const choice = MENU_ITEMS.TITLE[this.progression.menuIndex];
+            if (choice === "Play") this.progression.startNewGame(0);
+            else if (choice === "Level Select") this.progression.setState(GAME_STATES.LEVEL_SELECT);
+            else if (choice === "Instructions") this.progression.setState(GAME_STATES.INSTRUCTIONS);
+            else if (choice === "Settings") this.progression.setState(GAME_STATES.SETTINGS);
+          }
+          break;
+
+        case GAME_STATES.LEVEL_SELECT:
+          if (this.input.wasPressed("ArrowLeft") || this.input.wasPressed("KeyA")) {
+            this.progression.selectedLevel =
+              (this.progression.selectedLevel - 1 + this.levelSummaries.length) %
+              this.levelSummaries.length;
+          } else if (this.input.wasPressed("ArrowRight") || this.input.wasPressed("KeyD")) {
+            this.progression.selectedLevel =
+              (this.progression.selectedLevel + 1) % this.levelSummaries.length;
+          } else if (this.input.getConfirmPressed()) {
+            this.audio.unlock();
+            this.progression.startNewGame(this.progression.selectedLevel);
+          } else if (this.input.wasPressed("Escape")) {
+            this.progression.setState(GAME_STATES.TITLE);
+          }
+          break;
+
+        case GAME_STATES.SETTINGS:
+          this._menuNav(4);
+          if (this.input.wasPressed("Escape")) {
+            this.progression.setState(this.progression.previousState);
+          } else if (
+            this.input.getConfirmPressed() ||
+            this.input.wasPressed("ArrowLeft") ||
+            this.input.wasPressed("ArrowRight")
+          ) {
+            this.audio.unlock();
+            if (this.progression.menuIndex === 0) {
+              this.progression.settings.muted = this.audio.toggleMute();
+            } else if (this.progression.menuIndex === 1) {
+              this.progression.settings.metronomeClick = !this.progression.settings.metronomeClick;
+            } else if (this.progression.menuIndex === 2) {
+              this.progression.settings.visualPulse = !this.progression.settings.visualPulse;
+            } else if (this.progression.menuIndex === 3) {
+              this.progression.setState(this.progression.previousState);
+            }
+            this.progression.saveSettings();
+          }
+          break;
+
+        case GAME_STATES.INSTRUCTIONS:
+          if (this.input.getConfirmPressed() || this.input.wasPressed("Escape")) {
+            this.progression.setState(GAME_STATES.TITLE);
+          }
+          break;
+
+        case GAME_STATES.PAUSED:
+          this._menuNav(MENU_ITEMS.PAUSED.length);
+          if (this.input.wasPressed("KeyP") || this.input.wasPressed("Escape")) {
+            this.progression.setState(GAME_STATES.PLAYING);
+          } else if (this.input.getConfirmPressed()) {
+            const choice = MENU_ITEMS.PAUSED[this.progression.menuIndex];
+            if (choice === "Resume") this.progression.setState(GAME_STATES.PLAYING);
+            else if (choice === "Restart Level") this.progression.restartLevel();
+            else if (choice === "Settings") this.progression.setState(GAME_STATES.SETTINGS);
+            else if (choice === "Title") this.progression.setState(GAME_STATES.TITLE);
+          }
+          break;
+
+        case GAME_STATES.LEVEL_TRANSITION:
+          if (
+            this.progression.stateTimer >= this.progression.transitionDuration ||
+            this.input.getConfirmPressed()
+          ) {
+            this._startLevel(this.progression.transitionTargetLevel);
+          }
+          break;
+
+        case GAME_STATES.WINNING:
+          this._menuNav(MENU_ITEMS.WINNING.length);
+          if (this.input.getConfirmPressed()) {
+            this.audio.unlock();
+            const choice = MENU_ITEMS.WINNING[this.progression.menuIndex];
+            if (choice === "Play Again") this.progression.startNewGame(0);
+            else if (choice === "Level Select") this.progression.setState(GAME_STATES.LEVEL_SELECT);
+            else if (choice === "Title") this.progression.setState(GAME_STATES.TITLE);
+          }
+          break;
+
+        case GAME_STATES.LOSING:
+          this._menuNav(MENU_ITEMS.LOSING.length);
+          if (this.input.getConfirmPressed()) {
+            this.audio.unlock();
+            const choice = MENU_ITEMS.LOSING[this.progression.menuIndex];
+            if (choice === "Retry Level") this.progression.restartLevel();
+            else if (choice === "Level Select") this.progression.setState(GAME_STATES.LEVEL_SELECT);
+            else if (choice === "Title") this.progression.setState(GAME_STATES.TITLE);
+          }
+          break;
+
+        default:
+          break;
+      }
+
       this.input.endFrame();
       return;
     }
 
-    if (state === GAME_STATES.PLAYING || state === GAME_STATES.PAUSED) {
-      if (this.input.wasPressed("KeyP") || this.input.wasPressed("Escape")) {
-        this.progression.togglePause();
-      }
-      if (this.input.wasPressed("KeyR")) {
-        this.audio.unlock();
-        this._startLevel(this.level.index);
-        this.input.endFrame();
-        return;
-      }
-    }
-
-    if (state === GAME_STATES.LEVEL_COMPLETE) {
-      this._updateAtmosphere(dt);
-      this._updateBeatClock(dt, false);
-      if (this.input.getConfirmPressed()) {
-        this.audio.unlock();
-        this.progression.advanceLevel();
-        this._startLevel(this.progression.levelIndex);
-      }
+    // === PLAYING STATE ONLY ===
+    if (this.input.wasPressed("KeyP") || this.input.wasPressed("Escape")) {
+      this.progression.togglePause();
       this.input.endFrame();
       return;
     }
 
-    if (state === GAME_STATES.GAME_COMPLETE) {
-      this._updateAtmosphere(dt);
-      this._updateBeatClock(dt, false);
-      if (this.input.getConfirmPressed()) {
-        this.audio.unlock();
-        this.progression.startNewGame();
-        this._startLevel(0);
-      }
+    if (this.input.wasPressed("KeyR")) {
+      this.audio.unlock();
+      this.progression.restartLevel();
       this.input.endFrame();
       return;
     }
 
-    if (this.progression.state === GAME_STATES.PAUSED) {
-      this.input.endFrame();
-      return;
-    }
-
-    // Active gameplay step
-    this.progression.tick(dt);
-    this._updateBeatClock(dt, true);
+    this.progression.tickRunTime(dt);
+    this._updateBeatClock(dt, this.progression.settings.metronomeClick);
     this._updateAtmosphere(dt);
 
     const beatPhase = this.beatTime - Math.floor(this.beatTime);
@@ -197,14 +299,14 @@ class CoralMetronomeGame {
       this._spawnBurst(
         this.player.x + this.player.w / 2,
         this.player.y + this.player.h,
-        onBeat ? "#7cf6ff" : "#d8f6ff",
+        onBeat ? "#2de2e6" : "#d8f6ff",
         onBeat ? 10 : 6
       );
     }
 
-    // Fall out of reef bounds -> respawn at start of level
+    // Fall out of reef bounds -> lose a life (or transition to LOSING)
     if (this.player.y > this.world.height + 60) {
-      this._respawnPlayer();
+      this._handlePlayerHit();
     }
 
     // Update pendulums & check hazard collisions
@@ -214,7 +316,7 @@ class CoralMetronomeGame {
         this.player.invulnTimer <= 0 &&
         circleRectOverlap(p.bobX, p.bobY, p.bobRadius - 3, this.player)
       ) {
-        this._respawnPlayer();
+        this._handlePlayerHit();
         break;
       }
     }
@@ -228,35 +330,47 @@ class CoralMetronomeGame {
         pearl.collected = true;
         this.progression.collectPearl(onBeat);
         this.audio.playPearl(this.progression.streak);
-        this._spawnBurst(pearl.x, pearl.y, "#7cf6ff", 14);
+        this._spawnBurst(pearl.x, pearl.y, "#2de2e6", 14);
       }
     }
 
-    // Check portal completion
+    // Check portal completion -> LEVEL_TRANSITION or WINNING
     const portal = this.level.portal;
     if (circleRectOverlap(portal.x, portal.y, portal.r - 4, this.player)) {
       this.audio.playPortal();
-      this._spawnBurst(portal.x, portal.y, "#ff9b7a", 24);
+      this._spawnBurst(portal.x, portal.y, "#ff7f6b", 24);
       this.progression.completeLevel();
     }
 
     this.input.endFrame();
   }
 
-  _respawnPlayer() {
+  _handlePlayerHit() {
     this.audio.playHit();
-    this.progression.registerHit();
     this._spawnBurst(
       this.player.x + this.player.w / 2,
       this.player.y + this.player.h / 2,
-      "#ff5f6d",
+      "#ff5ca8",
       16
     );
-    this.player.x = this.level.spawn.x;
-    this.player.y = this.level.spawn.y;
-    this.player.vx = 0;
-    this.player.vy = 0;
-    this.player.invulnTimer = 1.25;
+    const isGameOver = this.progression.registerHit();
+    if (!isGameOver) {
+      this.player.x = this.level.spawn.x;
+      this.player.y = this.level.spawn.y;
+      this.player.vx = 0;
+      this.player.vy = 0;
+      this.player.invulnTimer = 1.25;
+    }
+  }
+
+  _updateBeatPulseOnly(dt) {
+    this.beatTime += dt * (this.level.bpm / 60);
+    this.beatPulse = Math.max(0, this.beatPulse - dt * 4.5);
+    const currentBeatIndex = Math.floor(this.beatTime);
+    if (currentBeatIndex !== this.lastBeatIndex) {
+      this.lastBeatIndex = currentBeatIndex;
+      this.beatPulse = 1;
+    }
   }
 
   _updateBeatClock(dt, playSound) {
